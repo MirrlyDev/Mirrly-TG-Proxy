@@ -1,49 +1,54 @@
 /*
  * Mirrly TG Proxy - Native MTProto & Cloudflare WebSocket Proxy for Android
  * Copyright (C) 2026 R1Xern (Mirrly Dev)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
 package com.mirrly.tgproxy.ui
 
 import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,20 +70,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mirrly.tgproxy.R
 import com.mirrly.tgproxy.ui.icon.MirrlyIcon
-import com.mirrly.tgproxy.ui.theme.ActiveGreenLed
 import com.mirrly.tgproxy.ui.theme.AmoledBackground
 import com.mirrly.tgproxy.ui.theme.AmoledBorder
-import com.mirrly.tgproxy.ui.theme.AmoledSurface
+import com.mirrly.tgproxy.ui.theme.LocalProtocolColors
 import com.mirrly.tgproxy.ui.theme.TextMuted
 import com.mirrly.tgproxy.ui.theme.TextWhite
-import com.mirrly.tgproxy.ui.theme.adaptiveContainerWidth
+import com.mirrly.tgproxy.ui.theme.fadingEdges
 import com.mirrly.tgproxy.ui.theme.springPress
 
-private enum class EcoFilter { ALL, PC, ANDROID }
+internal enum class EcoFilter { ALL, PC, ANDROID }
 
-private enum class EcoSection { PC, ANDROID, TOOLS }
+internal enum class EcoSection { PC, ANDROID, TOOLS }
 
-private data class EcoProjectItem(
+internal enum class EcoActionMode { SEND_TO_PC, SHARE_LINK }
+
+internal data class EcoProjectItem(
     val id: String,
     val title: String,
     val platformBadge: String,
@@ -85,16 +92,20 @@ private data class EcoProjectItem(
     @DrawableRes val iconRes: Int,
     val url: String,
     val section: EcoSection,
-    val accent: Color,
-    val isPcPick: Boolean = false,
     val isDesktopTarget: Boolean = false,
     val isAndroidTarget: Boolean = false
-)
+) {
+    val shareMode: EcoActionMode
+        get() = if (isDesktopTarget && !isAndroidTarget) {
+            EcoActionMode.SEND_TO_PC
+        } else {
+            EcoActionMode.SHARE_LINK
+        }
+}
 
 private const val MIRRLY_DEV_PORTAL_URL = "https://mirrlydev.github.io/Mirrly-TG-Proxy-Web/"
 
-private val ECO_PROJECTS = listOf(
-    // PC first (highest promotion priority from mobile)
+internal val ECO_PROJECTS = listOf(
     EcoProjectItem(
         id = "zapret",
         title = "Zapret Mirrly GUI",
@@ -103,8 +114,6 @@ private val ECO_PROJECTS = listOf(
         iconRes = R.drawable.mirrly_app_zapret,
         url = "https://github.com/MirrlyDev/zapret-mirrly-gui/releases/latest",
         section = EcoSection.PC,
-        accent = Color(0xFF38BDF8),
-        isPcPick = true,
         isDesktopTarget = true
     ),
     EcoProjectItem(
@@ -115,10 +124,18 @@ private val ECO_PROJECTS = listOf(
         iconRes = R.drawable.mirrly_app_proxy,
         url = "https://github.com/MirrlyDev/Mirrly-Proxy/releases/latest",
         section = EcoSection.PC,
-        accent = Color(0xFF00E676),
         isDesktopTarget = true
     ),
-    // Android flagship cross-promo
+    EcoProjectItem(
+        id = "mirrly",
+        title = "Mirrly",
+        platformBadge = "Windows",
+        descRes = R.string.ecosystem_desc_mirrly,
+        iconRes = R.drawable.mirrly_app_mirrly,
+        url = "https://github.com/MirrlyDev/Mirrly/releases/latest",
+        section = EcoSection.PC,
+        isDesktopTarget = true
+    ),
     EcoProjectItem(
         id = "mirrlygram",
         title = "MirrlyGram",
@@ -127,30 +144,16 @@ private val ECO_PROJECTS = listOf(
         iconRes = R.drawable.mirrly_app_mirrlygram,
         url = "https://github.com/MirrlyDev/MirrlyGram/releases/latest",
         section = EcoSection.ANDROID,
-        accent = Color(0xFF26A5E4),
         isAndroidTarget = true
-    ),
-    // Tools & Core (Mirrly strictly last among PC apps)
-    EcoProjectItem(
-        id = "mirrly",
-        title = "Mirrly",
-        platformBadge = "Windows",
-        descRes = R.string.ecosystem_desc_mirrly,
-        iconRes = R.drawable.mirrly_app_mirrly,
-        url = "https://github.com/MirrlyDev/Mirrly/releases/latest",
-        section = EcoSection.TOOLS,
-        accent = Color(0xFF60A5FA),
-        isDesktopTarget = true
     ),
     EcoProjectItem(
         id = "bench",
         title = "MirrlyBench",
-        platformBadge = "Android · PC",
+        platformBadge = "Android · Windows",
         descRes = R.string.ecosystem_desc_bench,
         iconRes = R.drawable.mirrly_app_bench,
         url = "https://github.com/MirrlyDev/MirrlyBench/releases/latest",
         section = EcoSection.TOOLS,
-        accent = Color(0xFFF59E0B),
         isDesktopTarget = true,
         isAndroidTarget = true
     ),
@@ -161,11 +164,15 @@ private val ECO_PROJECTS = listOf(
         descRes = R.string.ecosystem_desc_engine,
         iconRes = R.drawable.mirrly_app_engine,
         url = "https://github.com/MirrlyDev/mirrlyengine",
-        section = EcoSection.TOOLS,
-        accent = Color(0xFFDEA584),
-        isDesktopTarget = true
+        section = EcoSection.TOOLS
     )
 )
+
+internal fun filterEcosystemProjects(filter: EcoFilter): List<EcoProjectItem> = when (filter) {
+    EcoFilter.ALL -> ECO_PROJECTS
+    EcoFilter.PC -> ECO_PROJECTS.filter { it.isDesktopTarget }
+    EcoFilter.ANDROID -> ECO_PROJECTS.filter { it.isAndroidTarget }
+}
 
 /**
  * Compact outline-only capsule button placed on HomeScreen beside @WhyOKyHb.
@@ -209,51 +216,45 @@ fun MirrlyAppsCapsuleButton(
                 color = accentColor,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
 /**
- * In-place Zero-Popup showcase sheet for MirrlyDev PC & Android projects.
+ * Canonical Zero-Popup bottom sheet showcasing MirrlyDev PC & Android projects.
+ * Renders in a ModalBottomSheet window above Scaffold.topBar with hardware backdrop blur.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MirrlyEcosystemSheet(
-    visible: Boolean,
-    accentColor: Color,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    accentColor: Color = LocalProtocolColors.current.primary
 ) {
     val context = LocalContext.current
-    var activeFilter by remember { mutableStateOf(EcoFilter.ALL) }
-    val chooserTitle = stringResource(R.string.ecosystem_share_chooser)
-
-    if (visible) {
-        BackHandler(onBack = onDismiss)
+    var activeFilterName by rememberSaveable { mutableStateOf(EcoFilter.ALL.name) }
+    val activeFilter = remember(activeFilterName) {
+        runCatching { EcoFilter.valueOf(activeFilterName) }.getOrDefault(EcoFilter.ALL)
     }
+    var pendingExternalUrl by remember { mutableStateOf<String?>(null) }
 
-    fun openUrl(url: String) {
+    val sendToPcChooserTitle = stringResource(R.string.ecosystem_share_chooser)
+    val shareLinkChooserTitle = stringResource(R.string.ecosystem_share_link_chooser)
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val maxListHeight = (screenHeightDp * 0.64f).dp.coerceAtLeast(220.dp)
+
+    fun shareProject(item: EcoProjectItem) {
         HapticHelper.performTapClick(context)
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            Toast.makeText(
-                context,
-                context.getString(R.string.err_open_link, e.localizedMessage ?: ""),
-                Toast.LENGTH_SHORT
-            ).show()
+        val chooserTitle = when (item.shareMode) {
+            EcoActionMode.SEND_TO_PC -> sendToPcChooserTitle
+            EcoActionMode.SHARE_LINK -> shareLinkChooserTitle
         }
-    }
-
-    fun shareToPc(item: EcoProjectItem) {
-        HapticHelper.performTapClick(context)
         try {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, "${item.title} (${item.platformBadge}): ${item.url}")
+                putExtra(Intent.EXTRA_TEXT, "${item.title} · ${item.platformBadge}: ${item.url}")
             }
             val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -263,221 +264,206 @@ fun MirrlyEcosystemSheet(
         }
     }
 
-    val filtered = remember(activeFilter) {
-        when (activeFilter) {
-            EcoFilter.ALL -> ECO_PROJECTS
-            EcoFilter.PC -> ECO_PROJECTS.filter { it.isDesktopTarget }
-            EcoFilter.ANDROID -> ECO_PROJECTS.filter { it.isAndroidTarget }
-        }
-    }
+    val filtered = remember(activeFilter) { filterEcosystemProjects(activeFilter) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(140))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.78f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
+    MirrlyModalBottomSheet(
+        onDismissRequest = onDismiss,
+        maxTabletWidth = 480.dp,
+        containerColor = AmoledBackground.copy(alpha = 0.94f),
+        scrimColor = AmoledBackground.copy(alpha = 0.65f),
+        borderWidth = 0.dp,
+        enableBackdropBlur = true,
+        blurRadiusPx = 60
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            MirrlyBottomSheetHeader(
+                title = stringResource(R.string.ecosystem_title),
+                subtitle = stringResource(R.string.ecosystem_subtitle),
+                onClose = onDismiss
             )
-        }
 
-        AnimatedVisibility(
-            visible = visible,
-            enter = slideInVertically(
-                initialOffsetY = { it / 2 },
-                animationSpec = tween(220)
-            ) + fadeIn(tween(180)),
-            exit = slideOutVertically(
-                targetOffsetY = { it / 2 },
-                animationSpec = tween(160)
-            ) + fadeOut(tween(140)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(top = 18.dp, start = 12.dp, end = 12.dp, bottom = 10.dp)
-        ) {
-            Column(
+            // Filter pills (outline-only, dynamic theme accent)
+            Row(
                 modifier = Modifier
-                    .adaptiveContainerWidth(460.dp)
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(1.dp, AmoledBorder, RoundedCornerShape(22.dp))
-                    .background(AmoledBackground.copy(alpha = 0.96f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                listOf(
+                    EcoFilter.ALL to R.string.ecosystem_filter_all,
+                    EcoFilter.PC to R.string.ecosystem_filter_pc,
+                    EcoFilter.ANDROID to R.string.ecosystem_filter_android
+                ).forEach { (filter, labelRes) ->
+                    val active = activeFilter == filter
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(
+                                width = if (active) 1.4.dp else 1.dp,
+                                color = if (active) accentColor else AmoledBorder,
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .background(Color.Transparent)
+                            .springPress(onClick = {
+                                HapticHelper.performTapClick(context)
+                                activeFilterName = filter.name
+                            })
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = stringResource(R.string.ecosystem_title),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextWhite
-                        )
-                        Text(
-                            text = stringResource(R.string.ecosystem_subtitle),
+                            text = stringResource(labelRes),
                             fontSize = 12.sp,
-                            color = TextMuted,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) accentColor else TextWhite.copy(alpha = 0.78f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, AmoledBorder, RoundedCornerShape(10.dp))
-                            .springPress(onClick = {
-                                HapticHelper.performTapClick(context)
-                                onDismiss()
-                            }),
-                        contentAlignment = Alignment.Center
+                }
+            }
+
+            // Scrollable grouped outline catalog
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxListHeight)
+                    .fadingEdges(topFadeHeight = 14.dp, bottomFadeHeight = 20.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 2.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (activeFilter == EcoFilter.ALL) {
+                    val sections = listOf(
+                        EcoSection.PC to R.string.ecosystem_section_pc,
+                        EcoSection.ANDROID to R.string.ecosystem_section_android,
+                        EcoSection.TOOLS to R.string.ecosystem_section_tools
+                    )
+                    sections.forEach { (section, labelRes) ->
+                        val items = filtered.filter { it.section == section }
+                        if (items.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                EcoSectionLabel(stringResource(labelRes))
+                                EcoGroupedSection(
+                                    items = items,
+                                    accentColor = accentColor,
+                                    onOpen = { item ->
+                                        HapticHelper.performTapClick(context)
+                                        pendingExternalUrl = item.url
+                                    },
+                                    onShare = { item -> shareProject(item) }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    EcoGroupedSection(
+                        items = filtered,
+                        accentColor = accentColor,
+                        onOpen = { item ->
+                            HapticHelper.performTapClick(context)
+                            pendingExternalUrl = item.url
+                        },
+                        onShare = { item -> shareProject(item) }
+                    )
+                }
+
+                // Portal CTA (outline-only, confirmed via ExternalLinkConfirmDialog)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                        .background(Color.Transparent)
+                        .springPress(onClick = {
+                            HapticHelper.performTapClick(context)
+                            pendingExternalUrl = MIRRLY_DEV_PORTAL_URL
+                        })
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MirrlyIcon(
-                            id = R.drawable.ic_close,
-                            contentDescription = stringResource(R.string.action_back),
-                            tint = TextWhite,
-                            modifier = Modifier.size(16.dp)
+                            id = R.drawable.ic_globe,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.ecosystem_portal_btn),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Filter pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        EcoFilter.ALL to R.string.ecosystem_filter_all,
-                        EcoFilter.PC to R.string.ecosystem_filter_pc,
-                        EcoFilter.ANDROID to R.string.ecosystem_filter_android
-                    ).forEach { (filter, labelRes) ->
-                        val active = activeFilter == filter
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(
-                                    width = if (active) 1.3.dp else 1.dp,
-                                    color = if (active) accentColor else AmoledBorder,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .background(if (active) accentColor.copy(alpha = 0.14f) else Color.Transparent)
-                                .springPress(onClick = {
-                                    HapticHelper.performTapClick(context)
-                                    activeFilter = filter
-                                }),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) accentColor else TextWhite.copy(alpha = 0.78f),
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
+                Spacer(modifier = Modifier.height(2.dp))
+            }
+        }
+    }
 
-                // Project list
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    if (activeFilter == EcoFilter.ALL) {
-                        SectionLabel(stringResource(R.string.ecosystem_section_pc))
-                        filtered.filter { it.section == EcoSection.PC }.forEach { item ->
-                            EcoProjectCard(
-                                item = item,
-                                onOpen = { openUrl(item.url) },
-                                onSendToPc = { shareToPc(item) }
-                            )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        SectionLabel(stringResource(R.string.ecosystem_section_android))
-                        filtered.filter { it.section == EcoSection.ANDROID }.forEach { item ->
-                            EcoProjectCard(
-                                item = item,
-                                onOpen = { openUrl(item.url) },
-                                onSendToPc = { shareToPc(item) }
-                            )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        SectionLabel(stringResource(R.string.ecosystem_section_tools))
-                        filtered.filter { it.section == EcoSection.TOOLS }.forEach { item ->
-                            EcoProjectCard(
-                                item = item,
-                                onOpen = { openUrl(item.url) },
-                                onSendToPc = { shareToPc(item) }
-                            )
-                        }
-                    } else {
-                        filtered.forEach { item ->
-                            EcoProjectCard(
-                                item = item,
-                                onOpen = { openUrl(item.url) },
-                                onSendToPc = { shareToPc(item) }
-                            )
-                        }
-                    }
+    pendingExternalUrl?.let { targetUrl ->
+        ExternalLinkConfirmDialog(
+            url = targetUrl,
+            onDismiss = { pendingExternalUrl = null }
+        )
+    }
+}
 
-                    Spacer(Modifier.height(2.dp))
+@Composable
+private fun EcoSectionLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 10.5.sp,
+        fontWeight = FontWeight.Bold,
+        color = TextMuted,
+        letterSpacing = 0.8.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 4.dp)
+    )
+}
 
-                    // Portal CTA
+@Composable
+private fun EcoGroupedSection(
+    items: List<EcoProjectItem>,
+    accentColor: Color,
+    onOpen: (EcoProjectItem) -> Unit,
+    onShare: (EcoProjectItem) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, AmoledBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            items.forEachIndexed { index, item ->
+                EcoProjectRow(
+                    item = item,
+                    accentColor = accentColor,
+                    onOpen = { onOpen(item) },
+                    onShare = { onShare(item) }
+                )
+                if (index < items.lastIndex) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                            .background(Color.Transparent)
-                            .springPress(onClick = { openUrl(MIRRLY_DEV_PORTAL_URL) }),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            MirrlyIcon(
-                                id = R.drawable.ic_globe,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.ecosystem_portal_btn),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = accentColor
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
+                            .padding(horizontal = 14.dp)
+                            .height(1.dp)
+                            .background(AmoledBorder.copy(alpha = 0.55f))
+                    )
                 }
             }
         }
@@ -485,58 +471,51 @@ fun MirrlyEcosystemSheet(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        fontSize = 10.5.sp,
-        fontWeight = FontWeight.Bold,
-        color = TextMuted,
-        letterSpacing = 0.9.sp,
-        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-    )
-}
-
-@Composable
-private fun EcoProjectCard(
+private fun EcoProjectRow(
     item: EcoProjectItem,
+    accentColor: Color,
     onOpen: () -> Unit,
-    onSendToPc: () -> Unit
+    onShare: () -> Unit
 ) {
-    val borderColor = if (item.isPcPick) item.accent.copy(alpha = 0.65f) else AmoledBorder
-    val bgColor = if (item.isPcPick) item.accent.copy(alpha = 0.06f) else AmoledSurface.copy(alpha = 0.55f)
+    val isPcOnly = item.shareMode == EcoActionMode.SEND_TO_PC
+    val secondaryIcon = if (isPcOnly) R.drawable.ic_send else R.drawable.ic_export
+    val secondaryLabelRes = if (isPcOnly) {
+        R.string.ecosystem_action_send_pc
+    } else {
+        R.string.ecosystem_action_share
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .border(if (item.isPcPick) 1.3.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
-            .background(bgColor)
-            .springPress(onClick = onOpen)
-            .padding(12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onOpen),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Image(
-                painter = painterResource(id = item.iconRes),
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(11.dp))
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Image(
+                    painter = painterResource(id = item.iconRes),
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, AmoledBorder.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = item.title,
@@ -544,44 +523,26 @@ private fun EcoProjectCard(
                         fontWeight = FontWeight.Bold,
                         color = TextWhite,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (item.isPcPick) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .border(1.dp, item.accent.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                                .background(item.accent.copy(alpha = 0.14f))
-                                .padding(horizontal = 6.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.ecosystem_badge_pc_hit),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = item.accent,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    Text(
+                        text = item.platformBadge,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-
-                Text(
-                    text = item.platformBadge,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = item.accent,
-                    maxLines = 1
-                )
             }
-        }
 
-        Text(
-            text = stringResource(item.descRes),
-            fontSize = 12.sp,
-            color = TextWhite.copy(alpha = 0.80f),
-            lineHeight = 16.5.sp
-        )
+            Text(
+                text = stringResource(item.descRes),
+                fontSize = 12.sp,
+                color = TextWhite.copy(alpha = 0.80f),
+                lineHeight = 16.5.sp
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -590,46 +551,52 @@ private fun EcoProjectCard(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .defaultMinSize(minHeight = 36.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, item.accent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                    .background(item.accent.copy(alpha = 0.12f))
-                    .springPress(onClick = onOpen),
+                    .border(1.dp, accentColor.copy(alpha = 0.68f), RoundedCornerShape(10.dp))
+                    .background(Color.Transparent)
+                    .springPress(onClick = onOpen)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(R.string.ecosystem_action_open),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = item.accent
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .defaultMinSize(minHeight = 36.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(1.dp, AmoledBorder, RoundedCornerShape(10.dp))
                     .background(Color.Transparent)
-                    .springPress(onClick = onSendToPc),
+                    .springPress(onClick = onShare)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     MirrlyIcon(
-                        id = R.drawable.ic_send,
+                        id = secondaryIcon,
                         contentDescription = null,
-                        tint = if (item.isDesktopTarget) ActiveGreenLed else TextWhite.copy(alpha = 0.78f),
+                        tint = TextWhite.copy(alpha = 0.82f),
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = stringResource(R.string.ecosystem_action_send_pc),
+                        text = stringResource(secondaryLabelRes),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (item.isDesktopTarget) ActiveGreenLed else TextWhite.copy(alpha = 0.82f)
+                        fontWeight = FontWeight.Medium,
+                        color = TextWhite.copy(alpha = 0.86f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

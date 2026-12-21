@@ -1851,11 +1851,12 @@ fun HomeScreen(
                 )
             }
 
-            MirrlyEcosystemSheet(
-                visible = showEcosystemSheet,
-                accentColor = protoColors.primary,
-                onDismiss = { showEcosystemSheet = false }
-            )
+            if (showEcosystemSheet) {
+                MirrlyEcosystemSheet(
+                    onDismiss = { showEcosystemSheet = false },
+                    accentColor = protoColors.primary
+                )
+            }
 
             if (showConnectDialog) {
                 TelegramConnectDialog(
