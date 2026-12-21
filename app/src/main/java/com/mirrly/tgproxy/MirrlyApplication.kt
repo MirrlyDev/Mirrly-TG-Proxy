@@ -58,6 +58,7 @@ class MirrlyApplication : Application() {
         com.mirrly.tgproxy.service.crash.CrashReportManager.init(this)
         prefsManager = PreferencesManager(this)
         prefsManager.syncLogSettingsToAppLogger()
+        com.mirrly.tgproxy.service.ProcessExitTracker.recordStartupExitReasons(this)
         com.mirrly.tgproxy.service.AppIconManager.syncOnStartup(this, prefsManager)
         warpProfileManager = com.mirrly.tgproxy.service.WarpProfileManager.getInstance(this)
         com.mirrly.tgproxy.util.LocaleHelper.applyLocale(this, prefsManager.getAppLanguage())

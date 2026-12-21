@@ -17,7 +17,7 @@
 ### 3. Скачивание и запуск с проверкой SHA-256 (PowerShell)
 Не используйте `irm ... | iex` без проверки хеша:
 ```powershell
-Invoke-WebRequest https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly-TG-Proxy/main/tools/deploy-worker/deploy.ps1 -OutFile .\deploy.ps1
+Invoke-WebRequest https://raw.githubusercontent.com/MirrlyDev/Mirrly-TG-Proxy/main/tools/deploy-worker/deploy.ps1 -OutFile .\deploy.ps1
 Get-FileHash -Algorithm SHA256 .\deploy.ps1
 powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 ```

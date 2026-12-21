@@ -80,7 +80,7 @@ fun LicenseScreen(
 
     fun openGitHubLicense() {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        pendingRedirectUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/blob/main/LICENSE"
+        pendingRedirectUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/blob/main/LICENSE"
     }
 
     fun copyLicenseToClipboard() {

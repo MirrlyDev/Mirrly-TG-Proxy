@@ -41,7 +41,7 @@ fun OfficialSourceCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val repoUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy"
+    val repoUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy"
 
     val signatureStatus = remember { SignatureVerifier.verify(context) }
     val isUnofficial = signatureStatus == SignatureStatus.UNOFFICIAL_MODIFIED

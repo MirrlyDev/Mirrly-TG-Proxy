@@ -68,11 +68,26 @@
     <string name="onboarding_bg_oem_title">Автозапуск и работа в фоне</string>
     <string name="onboarding_bg_oem_btn">Открыть настройки запуска</string>
     <string name="onboarding_bg_oem_btn_reopen">Открыть еще раз</string>
-    <string name="onboarding_bg_oem_steps_honor">1. Нажмите «Открыть настройки запуска» ниже.\n2. Найдите Mirrly TG Proxy в списке и переведите управление в ручной режим.\n3. Включите все три тумблера: Автозапуск, Косвенный запуск и Работа в фоновом режиме, затем нажмите ОК.</string>
-    <string name="onboarding_bg_oem_steps_xiaomi">1. Нажмите «Открыть настройки запуска» ниже.\n2. Включите Автозапуск для Mirrly TG Proxy.\n3. В разделе «Контроль активности» выберите «Нет ограничений».</string>
-    <string name="onboarding_bg_oem_steps_oppo">1. Нажмите «Открыть настройки запуска» ниже.\n2. Разрешите Автозапуск и работу в фоновом режиме без ограничений.</string>
-    <string name="onboarding_bg_oem_steps_vivo">1. Нажмите «Открыть настройки запуска» ниже.\n2. Разрешите фоновый запуск и работу с высоким энергопотреблением в фоне.</string>
+    <string name="onboarding_bg_oem_steps_honor">1. Нажмите «Открыть настройки запуска» ниже.\n2. Найдите Mirrly TG Proxy и переключите управление на ручной режим.\n3. Включите Автозапуск, Косвенный запуск и Работа в фоне, затем нажмите ОК.\n4. В «Недавних» потяните карточку приложения вниз, чтобы закрепить замком.</string>
+    <string name="onboarding_bg_oem_steps_xiaomi">1. Нажмите «Автозапуск» ниже и включите Автозапуск в фоне для Mirrly TG Proxy.\n2. Нажмите «Фоновое питание» (Контроль активности) и выберите «Нет ограничений».\n3. В «Недавних» зажмите карточку приложения и нажмите иконку замка.</string>
+    <string name="onboarding_bg_oem_steps_oppo">1. Нажмите «Автозапуск» ниже и разрешите Автозапуск для Mirrly TG Proxy.\n2. Нажмите «Фоновое питание» и выберите «Разрешить фоновую активность».\n3. В «Недавних» откройте меню карточки приложения и выберите «Заблокировать».</string>
+    <string name="onboarding_bg_oem_steps_vivo">1. Нажмите «Автозапуск» ниже и разрешите фоновый запуск для Mirrly TG Proxy.\n2. Нажмите «Фоновое питание» и выберите «Высокое фоновое энергопотребление» (или в «О приложении -&gt; Батарея» выберите «Не ограничено»).\n3. В «Недавних» нажмите верхнюю иконку замка на карточке Mirrly TG Proxy (не «Маленькое окно»).</string>
+    <string name="onboarding_bg_oem_steps_samsung">1. Нажмите «Настройки батареи» ниже и в «Обслуживание устройства -&gt; Батарея -&gt; Ограничения фонового использования» добавьте Mirrly TG Proxy в «Приложения, которые никогда не переводятся в спящий режим».\n2. В «О приложении -&gt; Батарея» выберите «Не ограничено».</string>
+    <string name="onboarding_bg_oem_steps_transsion">1. Нажмите «Автозапуск» ниже и включите Автозапуск для Mirrly TG Proxy.\n2. Нажмите «Фоновое питание» и разрешите фоновую работу без ограничений.\n3. В «Недавних» закрепите карточку приложения замком.</string>
     <string name="onboarding_bg_oem_steps_generic">Отдельное меню автозапуска для этой системы не требуется. Шаг можно пропустить.</string>
+    <string name="onboarding_bg_unused_app_pause_hint">В разделе «О приложении» также отключите «Приостанавливать работу приложения при неиспользовании».</string>
+    <string name="onboarding_bg_device_detected">Устройство: %1$s</string>
+    <string name="onboarding_bg_desc_aggressive">Оболочка %1$s замораживает фоновые приложения через 3–5 минут. Включите пункты ниже, чтобы прокси не отключался.</string>
+    <string name="onboarding_bg_desc_moderate">Оболочка %1$s может ограничивать фоновую работу. Включите пункты ниже для стабильного соединения.</string>
+    <string name="onboarding_bg_desc_standard">Для этой системы достаточно отключить оптимизацию батареи Android.</string>
+    <string name="onboarding_bg_oem_title_for_firmware">Настройки для %1$s</string>
+    <string name="onboarding_bg_oem_btn_autostart">Автозапуск</string>
+    <string name="onboarding_bg_oem_btn_bg_power">Фоновое питание</string>
+    <string name="onboarding_bg_oem_btn_battery_settings">Настройки батареи</string>
+    <string name="onboarding_bg_oem_btn_app_info">О приложении</string>
+    <string name="onboarding_bg_apply_recommended_btn">Включить рекомендуемые для %1$s</string>
+    <string name="onboarding_bg_recommended_for_firmware">Требуется для %1$s</string>
+    <string name="onboarding_bg_oem_confirm_title_for_firmware">Настройки для %1$s включены</string>
     <string name="onboarding_bg_oem_confirm_title">Ручной режим и фоновая работа включены</string>
     <string name="onboarding_bg_oem_confirm_hint">Сначала откройте настройки запуска и включите нужные тумблеры</string>
     <string name="onboarding_bg_status_required">Обязательно</string>
@@ -403,14 +418,15 @@
     <!-- Автозапуск в оболочке (OEM Startup & Unrestricted) -->
     <string name="settings_oem_autostart_title">Автозапуск в оболочке системы</string>
     <string name="settings_oem_autostart_desc">Прямой переход в системный менеджер автозапуска для снятия ограничений на фоновую работу.</string>
-    <string name="settings_oem_autostart_firmware">Для MagicOS (Honor), EMUI (Huawei), HyperOS (Xiaomi), ColorOS (Oppo/Realme), OriginOS (Vivo).</string>
-    <string name="settings_oem_autostart_btn">Настроить</string>
+    <string name="settings_oem_autostart_firmware">Для MagicOS (Honor), EMUI (Huawei), HyperOS (Xiaomi), ColorOS (Oppo/Realme), Funtouch OS / OriginOS (Vivo), One UI (Samsung), HiOS (Tecno).</string>
+    <string name="settings_oem_autostart_btn">Автозапуск</string>
+    <string name="settings_oem_bg_power_btn">Питание в фоне</string>
     <string name="settings_oem_battery_unrestricted_btn">Без ограничений</string>
 
     <!-- Защита от заморозки процессора (CPU Anti-Freeze) -->
     <string name="settings_cpu_antifreeze_title">Защита от заморозки процессора</string>
     <string name="settings_cpu_antifreeze_desc">Удерживает процессор от глубокой комы при заблокированном экране, блокируя остановку сокета драйвером cgroups.</string>
-    <string name="settings_cpu_antifreeze_firmware">Для MagicOS 7–9 (Honor), EMUI (Huawei), HyperOS (Xiaomi), OriginOS (Vivo). Не требуется на чистом Android и Pixel.</string>
+    <string name="settings_cpu_antifreeze_firmware">Для MagicOS 7–9 (Honor), EMUI (Huawei), HyperOS (Xiaomi), Funtouch OS / OriginOS (Vivo), HiOS (Tecno). Не требуется на чистом Android и Pixel.</string>
 
     <!-- Фоновый микро-пульс (Keep-Alive Traffic Pulse) -->
     <string name="settings_traffic_pulse_title">Фоновый микро-пульс трафика</string>
@@ -674,6 +690,32 @@
     <string name="donate_warning_title">Переход на сервис оплаты</string>
     <string name="donate_warning_desc">Вы переходите на защищенную внешнюю страницу выбранного сервиса. Для совершения перевода откроется системный браузер.</string>
     <string name="donate_warning_do_not_ask_again">Не спрашивать больше</string>
+    <string name="donate_method_crypto_title">Криптовалюта (USDT)</string>
+    <string name="donate_method_crypto_desc">Прямой перевод USDT в сети TON, TRON (TRC20) или Ethereum (ERC20).</string>
+    <string name="donate_crypto_network_hint">Отправляйте только USDT в выбранной сети.</string>
+    <string name="donate_crypto_copy_action">Скопировать адрес USDT (%1$s)</string>
+    <string name="donate_crypto_copied_short">Скопировано</string>
+    <string name="donate_crypto_copy_short">Копировать</string>
+    <string name="home_apps_capsule">Приложения · ПК</string>
+    <string name="ecosystem_title">Приложения MirrlyDev</string>
+    <string name="ecosystem_subtitle">Инструменты для ПК и Android на едином сетевом стеке</string>
+    <string name="ecosystem_filter_all">Все</string>
+    <string name="ecosystem_filter_pc">Для ПК</string>
+    <string name="ecosystem_filter_android">Android</string>
+    <string name="ecosystem_section_pc">ДЛЯ ПК (WINDOWS)</string>
+    <string name="ecosystem_section_android">ДЛЯ ANDROID</string>
+    <string name="ecosystem_section_tools">УТИЛИТЫ И ЯДРО</string>
+    <string name="ecosystem_badge_pc_hit">Хит для ПК</string>
+    <string name="ecosystem_action_open">Открыть</string>
+    <string name="ecosystem_action_send_pc">На ПК</string>
+    <string name="ecosystem_portal_btn">Портал MirrlyDev</string>
+    <string name="ecosystem_share_chooser">Отправить ссылку на ПК</string>
+    <string name="ecosystem_desc_zapret">Обход замедлений YouTube, Discord и Telegram на Windows (winws2) в один клик.</string>
+    <string name="ecosystem_desc_proxy">Настольный шлюз Telegram (MTProto, SOCKS5) и WARP MASQUE VPN для Windows.</string>
+    <string name="ecosystem_desc_mirrlygram">Открытый клиент Telegram со встроенным прокси-ядром mirrlyengine и заметками.</string>
+    <string name="ecosystem_desc_mirrly">Трансляция экрана и звука Android на ПК по USB и Wi-Fi QR до 120 FPS.</string>
+    <string name="ecosystem_desc_bench">Стенд замера скорости, задержек p95/p99, CPU и батареи прокси-ядер.</string>
+    <string name="ecosystem_desc_engine">Единое сетевое ядро на Rust (Tokio, rustls, h2) для пяти платформ.</string>
     <string name="github_star_dialog_title">Оценить репозиторий на GitHub</string>
     <string name="github_star_dialog_desc">Ссылка открывает страницу репозитория Mirrly TG Proxy на GitHub. Отметка Star помогает распространению проекта.</string>
     <string name="value_star_banner_title">Mirrly проксирует Telegram уже 1 час</string>
@@ -2083,7 +2125,7 @@
     <string name="onboarding_feature_rust_desc">Нативное ядро на C++/Rust без лишней нагрузки на процессор</string>
 
     <!-- Share App Strings -->
-    <string name="share_app_text">Mirrly TG Proxy для Android — локальный MTProto и SOCKS5 прокси для Telegram без системного VPN.\nРепозиторий GitHub: https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy</string>
+    <string name="share_app_text">Mirrly TG Proxy для Android — локальный MTProto и SOCKS5 прокси для Telegram без системного VPN.\nРепозиторий GitHub: https://github.com/MirrlyDev/Mirrly-TG-Proxy</string>
     <string name="share_app_chooser_title">Поделиться ссылкой на Mirrly TG Proxy</string>
 
     <!-- Telegram Channel Screen & Button Strings -->
@@ -2316,10 +2358,6 @@
     <string name="settings_tls_padding_title">Рандомизация TLS Record Padding</string>
     <string name="settings_tls_padding_desc">Случайное заполнение и разбиение TLS-записей для маскировки характерных размеров пакетов MTProto-рукопожатия от статистического анализа DPI.</string>
     <string name="socks5_no_worker_error">У вас не выбран воркер. Авторизуйтесь.</string>
-    <string name="notif_socks5_tile_flowseal_no_auth_title">SOCKS5 запущен через Flowseal CDN</string>
-    <string name="notif_socks5_tile_flowseal_no_auth_body">Нет авторизации Cloudflare и личных воркеров. По умолчанию включен аплинк Anycast CDN Flowseal.</string>
-    <string name="notif_socks5_tile_flowseal_no_worker_title">Аплинк переключен на Flowseal CDN</string>
-    <string name="notif_socks5_tile_flowseal_no_worker_body">Личный воркер не выбран. SOCKS5 запущен через Anycast CDN Flowseal.</string>
 
     <!-- Info & Connect Footnotes -->
     <string name="tg_connect_footnote_title">Какой протокол выбрать?</string>
@@ -3371,10 +3409,10 @@
     <string name="settings_inline_doze">Отключает системные ограничения Android на работу сокетов в режиме глубокого сна.</string>
     <string name="settings_inline_battery_guard">Автоматически отключает службу при падении заряда ниже порога или при системной экономии энергии.</string>
     <string name="settings_inline_power_saver">Отключает все фоновые анимации и частицы для экономии заряда батареи.</string>
-    <string name="settings_inline_watchdog">Перезапускает выгруженную службу через системный таймер на Android 14 и 15.</string>
+    <string name="settings_inline_watchdog">Перезапускает выгруженную службу через системный будильник на Android 14 и 15 и показывает значок будильника в строке состояния. Можно отключить отдельно от Автопилота.</string>
     <string name="settings_inline_cpu_antifreeze">Удерживает лёгкую блокировку сна, чтобы прошивка не замораживала сокеты при выключенном экране.</string>
     <string name="settings_inline_traffic_pulse">Раз в 75 секунд отправляет минимальный пинг при простое, защищая от сброса мобильного NAT.</string>
-    <string name="settings_inline_oem_autostart">Быстрый переход к настройкам автозапуска и питания оболочек Honor, Xiaomi, Huawei и Oppo.</string>
+    <string name="settings_inline_oem_autostart">Быстрый переход к настройкам автозапуска и фонового питания оболочек Vivo, Xiaomi, Honor, Oppo, Samsung и Tecno.</string>
     <string name="settings_inline_language">Язык интерфейса и подсказок приложения.</string>
     <string name="settings_inline_guides">Повторный запуск вводных руководств по прокси, системному VPN и ИИ-ассистенту.</string>
     <string name="settings_inline_diagnostic_report">Формирует обезличенный технический отчёт с логами и параметрами сети для разбора сбоев.</string>
@@ -3628,4 +3666,15 @@
     <string name="autopilot_reason_drain_severe">Экстремальный расход мА</string>
     <string name="autopilot_dec_adaptive_qos_engaged">Включён термо-QoS · %1$s</string>
     <string name="settings_category_autopilot">Автопилот</string>
+    <string name="autopilot_mode_label">Режим работы</string>
+    <string name="autopilot_mode_off">Выкл</string>
+    <string name="autopilot_mode_full">Авто</string>
+    <string name="autopilot_mode_rescue">Аварийный</string>
+    <string name="autopilot_mode_rescue_desc">Ручные настройки сохраняются; автоспасение включается только при отказе чатов, медиа или ТСПУ 16 КБ.</string>
+    <string name="autopilot_planes_label">Контуры связи</string>
+    <string name="autopilot_plane_net">Сеть</string>
+    <string name="autopilot_plane_chats">Чаты</string>
+    <string name="autopilot_plane_media">Медиа</string>
+    <string name="autopilot_rescue_active">Аварийное восстановление: %1$s</string>
+    <string name="autopilot_rescue_recovered">Восстановлено</string>
 </resources>

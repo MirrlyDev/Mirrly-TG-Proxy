@@ -101,8 +101,16 @@ interface ProxyLibrary : Library {
     fun PingWorker(domain: String, timeoutMs: Int): Pointer?
     fun ProbeTransportHealth(mode: Int, domain: String, timeoutMs: Int): Pointer?
     fun GetLastStartError(): Pointer?
+    fun SetRuntimeWorkerThreads(threads: Int): Int
+    fun SetMaxSocketBufferCeiling(ceiling: Int): Int
     fun SetAutoPilotEnabled(enabled: Int)
     fun IsAutoPilotEnabled(): Int
+    fun SetAutoPilotMode(mode: Int)
+    fun GetAutoPilotMode(): Int
+    fun GetEngineSettingsSchemaJson(): Pointer?
+    fun GetEngineSettingsJson(): Pointer?
+    fun ApplyEngineSettingsJson(json: String): Int
+    fun GetStatsJson(): Pointer?
     fun StartAutoCalibration(networkKey: String, localMode: String, forceRecalibrate: Int, timeoutMs: Int): Int
     fun CancelAutoCalibration()
     fun GetAutoCalibrationStatusJson(): Pointer?
@@ -1491,6 +1499,104 @@ object NativeProxy {
         }
     }
 
+    fun setAutoPilotMode(mode: Int) {
+        val clamped = mode.coerceIn(0, 2)
+        try {
+            ProxyLibrary.INSTANCE.SetAutoPilotMode(clamped)
+        } catch (_: UnsatisfiedLinkError) {
+            setAutoPilotEnabled(clamped == 1)
+        } catch (t: Throwable) {
+            AppLogger.e("NativeProxy", "SetAutoPilotMode error: ${t.message}", t)
+        }
+    }
+
+    fun getAutoPilotMode(): Int {
+        return try {
+            ProxyLibrary.INSTANCE.GetAutoPilotMode().coerceIn(0, 2)
+        } catch (_: UnsatisfiedLinkError) {
+            if (isAutoPilotEnabled()) 1 else 0
+        } catch (_: Throwable) {
+            1
+        }
+    }
+
+    fun setRuntimeWorkerThreads(threads: Int): Int {
+        return try {
+            ProxyLibrary.INSTANCE.SetRuntimeWorkerThreads(threads)
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "SetRuntimeWorkerThreads error: ${t.message}")
+            -1
+        }
+    }
+
+    fun setMaxSocketBufferCeiling(ceiling: Int): Int {
+        return try {
+            ProxyLibrary.INSTANCE.SetMaxSocketBufferCeiling(ceiling)
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "SetMaxSocketBufferCeiling error: ${t.message}")
+            -1
+        }
+    }
+
+    fun getEngineSettingsSchemaJson(): String? {
+        return try {
+            val ptr = ProxyLibrary.INSTANCE.GetEngineSettingsSchemaJson() ?: return null
+            try {
+                ptr.getString(0, "UTF-8")
+            } finally {
+                ProxyLibrary.INSTANCE.FreeString(ptr)
+            }
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "GetEngineSettingsSchemaJson error: ${t.message}")
+            null
+        }
+    }
+
+    fun getEngineSettingsJson(): String? {
+        return try {
+            val ptr = ProxyLibrary.INSTANCE.GetEngineSettingsJson() ?: return null
+            try {
+                ptr.getString(0, "UTF-8")
+            } finally {
+                ProxyLibrary.INSTANCE.FreeString(ptr)
+            }
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "GetEngineSettingsJson error: ${t.message}")
+            null
+        }
+    }
+
+    fun applyEngineSettingsJson(json: String): Int {
+        return try {
+            ProxyLibrary.INSTANCE.ApplyEngineSettingsJson(json)
+        } catch (_: UnsatisfiedLinkError) {
+            -1
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "ApplyEngineSettingsJson error: ${t.message}")
+            -1
+        }
+    }
+
+    fun getStatsJson(): String? {
+        return try {
+            val ptr = ProxyLibrary.INSTANCE.GetStatsJson() ?: return null
+            try {
+                ptr.getString(0, "UTF-8")
+            } finally {
+                ProxyLibrary.INSTANCE.FreeString(ptr)
+            }
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "GetStatsJson error: ${t.message}")
+            null
+        }
+    }
+
     fun startAutoCalibration(
         networkKey: String,
         localMode: String,
@@ -1543,7 +1649,7 @@ object NativeProxy {
 
     fun setTlsSplitOptions(mode: String, delayMs: Int, recordFragment: Boolean) {
         try {
-            ProxyLibrary.INSTANCE.SetTlsSplitOptions(mode, delayMs.coerceIn(0, 50), if (recordFragment) 1 else 0)
+            ProxyLibrary.INSTANCE.SetTlsSplitOptions(mode, delayMs.coerceIn(0, 100), if (recordFragment) 1 else 0)
         } catch (t: Throwable) {
             AppLogger.w("NativeProxy", "SetTlsSplitOptions error: ${t.message}")
         }
@@ -1588,7 +1694,7 @@ object NativeProxy {
 
     fun setZombiePoolMaxAgeSecs(maxAgeSecs: Int) {
         try {
-            ProxyLibrary.INSTANCE.SetZombiePoolMaxAgeSecs(maxAgeSecs.coerceIn(15, 600))
+            ProxyLibrary.INSTANCE.SetZombiePoolMaxAgeSecs(maxAgeSecs.coerceIn(10, 300))
         } catch (t: Throwable) {
             AppLogger.w("NativeProxy", "SetZombiePoolMaxAgeSecs error: ${t.message}")
         }
@@ -2337,6 +2443,7 @@ data class AutoPilotProfileSnapshot(
 
 data class AutoPilotCalibrationStatus(
     val enabled: Boolean,
+    val autopilotMode: Int = if (enabled) 1 else 0,
     val state: String,
     val phase: String,
     val progressPercent: Int,
@@ -2347,7 +2454,15 @@ data class AutoPilotCalibrationStatus(
     val fromCache: Boolean,
     val generation: Long,
     val appliedProfile: AutoPilotProfileSnapshot?,
-    val error: String
+    val error: String,
+    val planeNetworkOnline: Boolean = true,
+    val planeChatsOk: Boolean = true,
+    val planeMediaOk: Boolean = true,
+    val emergencyRescueApplied: Boolean = false,
+    val emergencyRescueReason: String = "",
+    val emergencyRescueActions: List<String> = emptyList(),
+    val emergencyRescueRecovered: Boolean = false,
+    val runtimeEscalationAttempts: Int = 0
 ) {
     val isRunning: Boolean get() = state == "running"
     val isFinished: Boolean get() = state == "completed" || state == "cached_ready" || state == "timed_out_partial_started"
@@ -2357,8 +2472,20 @@ data class AutoPilotCalibrationStatus(
             if (json.isNullOrBlank()) return null
             return try {
                 val obj = JSONObject(json)
+                val enabled = obj.optBoolean("enabled", true)
+                val defaultMode = if (enabled) 1 else 0
+                val rescueArr = obj.optJSONArray("emergency_rescue_actions")
+                val rescueActions = buildList {
+                    if (rescueArr != null) {
+                        for (i in 0 until rescueArr.length()) {
+                            val act = rescueArr.optString(i, "")
+                            if (act.isNotBlank()) add(act)
+                        }
+                    }
+                }
                 AutoPilotCalibrationStatus(
-                    enabled = obj.optBoolean("enabled", true),
+                    enabled = enabled,
+                    autopilotMode = obj.optInt("autopilot_mode", defaultMode).coerceIn(0, 2),
                     state = obj.optString("state", "idle"),
                     phase = obj.optString("phase", "idle"),
                     progressPercent = obj.optInt("progress_percent", 0),
@@ -2369,7 +2496,15 @@ data class AutoPilotCalibrationStatus(
                     fromCache = obj.optBoolean("from_cache", false),
                     generation = obj.optLong("generation", 0L),
                     appliedProfile = AutoPilotProfileSnapshot.fromJson(obj.optJSONObject("applied_profile")),
-                    error = obj.optString("error", "")
+                    error = obj.optString("error", ""),
+                    planeNetworkOnline = obj.optBoolean("plane_network_online", true),
+                    planeChatsOk = obj.optBoolean("plane_chats_ok", true),
+                    planeMediaOk = obj.optBoolean("plane_media_ok", true),
+                    emergencyRescueApplied = obj.optBoolean("emergency_rescue_applied", false),
+                    emergencyRescueReason = obj.optString("emergency_rescue_reason", ""),
+                    emergencyRescueActions = rescueActions,
+                    emergencyRescueRecovered = obj.optBoolean("emergency_rescue_recovered", false),
+                    runtimeEscalationAttempts = obj.optInt("runtime_escalation_attempts", 0)
                 )
             } catch (t: Throwable) {
                 AppLogger.d("NativeProxy", "Failed to parse AutoPilotCalibrationStatus: ${t.message}")

@@ -231,7 +231,7 @@ fun WorkerManagerScreen(
             worker.domain,
             deepLink,
             httpsLink,
-            "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+            "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
         )
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -3037,7 +3037,7 @@ private fun ManualWorkerGuideContent(
                         .springPress(onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy"))
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MirrlyDev/Mirrly-TG-Proxy"))
                                 context.startActivity(intent)
                             } catch (_: Exception) {
                                 Toast.makeText(context, "Не удалось открыть браузер", Toast.LENGTH_SHORT).show()

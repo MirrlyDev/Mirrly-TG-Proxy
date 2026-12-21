@@ -55,12 +55,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.mirrly.tgproxy.MirrlyApplication
 import com.mirrly.tgproxy.R
+import com.mirrly.tgproxy.service.BackgroundRestrictionLevel
+import com.mirrly.tgproxy.service.DeviceBackgroundProfile
 import com.mirrly.tgproxy.service.OemAutostartHelper
 import com.mirrly.tgproxy.service.OemFamily
 import com.mirrly.tgproxy.service.PreferencesManager
@@ -176,7 +179,8 @@ fun OnboardingScreen(
         }
     }
 
-    val isOemSupported = remember { OemAutostartHelper.isOemAutostartSupported() }
+    val deviceProfile = remember { OemAutostartHelper.getDeviceProfile() }
+    val isOemSupported = deviceProfile.requiresOemStartupStep
     var hasOpenedOemSettings by rememberSaveable {
         mutableStateOf(prefsManager?.hasConfirmedOemAutostart() == true)
     }
@@ -429,6 +433,7 @@ fun OnboardingScreen(
                             5 -> {
                                 StepBackgroundProtection(
                                     prefsManager = prefsManager,
+                                    deviceProfile = deviceProfile,
                                     isIgnoringBattery = isIgnoringBattery,
                                     isOemSupported = isOemSupported,
                                     hasOpenedOemSettings = hasOpenedOemSettings,
@@ -441,6 +446,13 @@ fun OnboardingScreen(
                                     },
                                     onOpenOemSettings = {
                                         val launched = OemAutostartHelper.openAutostartSettings(context)
+                                        hasOpenedOemSettings = true
+                                        if (!launched) {
+                                            showInfoNotice(context.getString(R.string.onboarding_bg_warn_open_failed))
+                                        }
+                                    },
+                                    onOpenBackgroundPowerSettings = {
+                                        val launched = OemAutostartHelper.openBackgroundPowerSettings(context)
                                         hasOpenedOemSettings = true
                                         if (!launched) {
                                             showInfoNotice(context.getString(R.string.onboarding_bg_warn_open_failed))
@@ -1426,18 +1438,21 @@ private fun FeatureRowItem(
 @Composable
 private fun StepBackgroundProtection(
     prefsManager: PreferencesManager?,
+    deviceProfile: DeviceBackgroundProfile,
     isIgnoringBattery: Boolean,
     isOemSupported: Boolean,
     hasOpenedOemSettings: Boolean,
     isOemConfirmed: Boolean,
     onRequestBatteryExemption: () -> Unit,
     onOpenOemSettings: () -> Unit,
+    onOpenBackgroundPowerSettings: () -> Unit,
     onToggleOemConfirmed: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val oemFamily = remember { OemAutostartHelper.getOemFamily() }
-    val oemBrandName = remember { OemAutostartHelper.getOemBrandName() }
+    val accent = LocalProtocolColors.current.primary
+    val oemFamily = deviceProfile.oemFamily
+    val oemBrandName = deviceProfile.firmwareLabel
 
     val appInstance = remember { runCatching { MirrlyApplication.instance }.getOrNull() }
     val isCpuAntiFreeze by (prefsManager?.isCpuAntiFreezeEnabledFlow
@@ -1457,6 +1472,11 @@ private fun StepBackgroundProtection(
         (if (isAlarmClockWatchdog) 1 else 0) +
         (if (isTrafficPulse) 1 else 0)
 
+    val needsCpuAntiFreeze = deviceProfile.recommendsCpuAntiFreeze && !isCpuAntiFreeze
+    val needsWatchdog = deviceProfile.recommendsAlarmClockWatchdog && !isAlarmClockWatchdog
+    val needsPulse = deviceProfile.recommendsTrafficPulse && !isTrafficPulse
+    val hasMissingRecommended = needsCpuAntiFreeze || needsWatchdog || needsPulse
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -1465,10 +1485,29 @@ private fun StepBackgroundProtection(
                 fontWeight = FontWeight.Black,
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = 1.3.sp,
-                color = ActiveGreenLed.copy(alpha = 0.90f)
+                color = accent.copy(alpha = 0.90f)
             )
             Text(
-                text = stringResource(R.string.onboarding_step_background_desc),
+                text = stringResource(R.string.onboarding_bg_device_detected, deviceProfile.deviceSummary),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                color = accent.copy(alpha = 0.95f)
+            )
+            Text(
+                text = when (deviceProfile.aggressiveness) {
+                    BackgroundRestrictionLevel.AGGRESSIVE -> stringResource(
+                        R.string.onboarding_bg_desc_aggressive,
+                        deviceProfile.firmwareName
+                    )
+                    BackgroundRestrictionLevel.MODERATE -> stringResource(
+                        R.string.onboarding_bg_desc_moderate,
+                        deviceProfile.firmwareName
+                    )
+                    BackgroundRestrictionLevel.STANDARD -> stringResource(
+                        R.string.onboarding_bg_desc_standard
+                    )
+                },
                 fontSize = 13.5.sp,
                 color = TextWhite,
                 lineHeight = 19.sp
@@ -1531,14 +1570,15 @@ private fun StepBackgroundProtection(
                         )
                     }
 
+                    val batteryRequired = deviceProfile.aggressiveness != BackgroundRestrictionLevel.STANDARD
                     OnboardingStatusBadge(
-                        text = if (isIgnoringBattery) {
-                            stringResource(R.string.onboarding_bg_status_active)
-                        } else {
-                            stringResource(R.string.onboarding_bg_status_recommended)
+                        text = when {
+                            isIgnoringBattery -> stringResource(R.string.onboarding_bg_status_active)
+                            batteryRequired -> stringResource(R.string.onboarding_bg_status_required)
+                            else -> stringResource(R.string.onboarding_bg_status_recommended)
                         },
                         isSatisfied = isIgnoringBattery,
-                        isNeutral = !isIgnoringBattery
+                        isNeutral = !isIgnoringBattery && !batteryRequired
                     )
                 }
 
@@ -1554,7 +1594,7 @@ private fun StepBackgroundProtection(
                     color = Color.Transparent,
                     border = BorderStroke(
                         1.dp,
-                        if (isIgnoringBattery) ActiveGreenLed.copy(alpha = 0.55f) else ActiveGreenLed.copy(alpha = 0.75f)
+                        if (isIgnoringBattery) ActiveGreenLed.copy(alpha = 0.55f) else accent.copy(alpha = 0.75f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1585,7 +1625,7 @@ private fun StepBackgroundProtection(
                             } else {
                                 stringResource(R.string.onboarding_bg_battery_btn)
                             },
-                            color = ActiveGreenLed,
+                            color = if (isIgnoringBattery) ActiveGreenLed else accent,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1594,7 +1634,7 @@ private fun StepBackgroundProtection(
             }
         }
 
-        // Карточка 2: Автозапуск и ручной режим в OEM-оболочке
+        // Карточка 2: Автозапуск и ручной режим под обнаруженное устройство
         val oemSatisfied = !isOemSupported || isOemConfirmed
         val oemBorderColor by animateColorAsState(
             targetValue = if (isOemSupported && isOemConfirmed) {
@@ -1653,14 +1693,18 @@ private fun StepBackgroundProtection(
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = stringResource(R.string.onboarding_bg_oem_title),
+                                text = if (isOemSupported) {
+                                    stringResource(R.string.onboarding_bg_oem_title_for_firmware, oemBrandName)
+                                } else {
+                                    stringResource(R.string.onboarding_bg_oem_title)
+                                },
                                 color = TextWhite,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = oemBrandName,
-                                color = if (isOemSupported) ActiveGreenLed.copy(alpha = 0.85f) else TextMuted,
+                                color = if (isOemSupported) accent.copy(alpha = 0.85f) else TextMuted,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -1671,10 +1715,10 @@ private fun StepBackgroundProtection(
                         text = when {
                             !isOemSupported -> stringResource(R.string.onboarding_bg_status_optional)
                             isOemConfirmed -> stringResource(R.string.onboarding_bg_status_confirmed)
-                            else -> stringResource(R.string.onboarding_bg_status_recommended)
+                            else -> stringResource(R.string.onboarding_bg_status_required)
                         },
                         isSatisfied = oemSatisfied,
-                        isNeutral = !isOemSupported || !isOemConfirmed
+                        isNeutral = !isOemSupported
                     )
                 }
 
@@ -1683,7 +1727,8 @@ private fun StepBackgroundProtection(
                     OemFamily.XIAOMI -> stringResource(R.string.onboarding_bg_oem_steps_xiaomi)
                     OemFamily.OPPO_REALME_ONEPLUS -> stringResource(R.string.onboarding_bg_oem_steps_oppo)
                     OemFamily.VIVO -> stringResource(R.string.onboarding_bg_oem_steps_vivo)
-                    OemFamily.SAMSUNG,
+                    OemFamily.SAMSUNG -> stringResource(R.string.onboarding_bg_oem_steps_samsung)
+                    OemFamily.TRANSSION -> stringResource(R.string.onboarding_bg_oem_steps_transsion)
                     OemFamily.OTHER -> stringResource(R.string.onboarding_bg_oem_steps_generic)
                 }
 
@@ -1694,44 +1739,139 @@ private fun StepBackgroundProtection(
                     lineHeight = 17.5.sp
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(13.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isOemSupported) ActiveGreenLed.copy(alpha = 0.70f) else AmoledBorder
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .springPress(onClick = {
-                            HapticHelper.performTapClick(context)
-                            onOpenOemSettings()
-                        })
-                ) {
+                if (isOemSupported && deviceProfile.recommendsDisableUnusedAppPause) {
+                    Text(
+                        text = stringResource(R.string.onboarding_bg_unused_app_pause_hint),
+                        color = TextMuted,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+
+                if (deviceProfile.hasSeparateBackgroundPowerAction && oemFamily != OemFamily.SAMSUNG) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.70f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .springPress(onClick = {
+                                    HapticHelper.performTapClick(context)
+                                    onOpenOemSettings()
+                                })
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                MirrlyIcon(
+                                    id = R.drawable.ic_oem_startup,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.onboarding_bg_oem_btn_autostart),
+                                    color = accent,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.70f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .springPress(onClick = {
+                                    HapticHelper.performTapClick(context)
+                                    onOpenBackgroundPowerSettings()
+                                })
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                MirrlyIcon(
+                                    id = R.drawable.ic_shield,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.onboarding_bg_oem_btn_bg_power),
+                                    color = accent,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    val actionLabel = when {
+                        oemFamily == OemFamily.SAMSUNG -> stringResource(R.string.onboarding_bg_oem_btn_battery_settings)
+                        !isOemSupported -> stringResource(R.string.onboarding_bg_oem_btn_app_info)
+                        hasOpenedOemSettings -> stringResource(R.string.onboarding_bg_oem_btn_reopen)
+                        else -> stringResource(R.string.onboarding_bg_oem_btn)
+                    }
+                    val actionClick = if (oemFamily == OemFamily.SAMSUNG || !isOemSupported) {
+                        onOpenBackgroundPowerSettings
+                    } else {
+                        onOpenOemSettings
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isOemSupported) accent.copy(alpha = 0.70f) else AmoledBorder
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .springPress(onClick = {
+                                HapticHelper.performTapClick(context)
+                                actionClick()
+                            })
                     ) {
-                        MirrlyIcon(
-                            id = R.drawable.ic_oem_startup,
-                            contentDescription = null,
-                            tint = if (isOemSupported) ActiveGreenLed else TextWhite,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (hasOpenedOemSettings) {
-                                stringResource(R.string.onboarding_bg_oem_btn_reopen)
-                            } else {
-                                stringResource(R.string.onboarding_bg_oem_btn)
-                            },
-                            color = if (isOemSupported) ActiveGreenLed else TextWhite,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MirrlyIcon(
+                                id = R.drawable.ic_oem_startup,
+                                contentDescription = null,
+                                tint = if (isOemSupported) accent else TextWhite,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = actionLabel,
+                                color = if (isOemSupported) accent else TextWhite,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
 
@@ -1762,7 +1902,10 @@ private fun StepBackgroundProtection(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.onboarding_bg_oem_confirm_title),
+                                text = stringResource(
+                                    R.string.onboarding_bg_oem_confirm_title_for_firmware,
+                                    deviceProfile.firmwareName
+                                ),
                                 color = TextWhite,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -1818,7 +1961,7 @@ private fun StepBackgroundProtection(
                         )
                         Text(
                             text = stringResource(R.string.onboarding_bg_toggles_summary, enabledCount, 3),
-                            color = ActiveGreenLed.copy(alpha = 0.85f),
+                            color = accent.copy(alpha = 0.85f),
                             fontSize = 11.5.sp
                         )
                     }
@@ -1845,11 +1988,77 @@ private fun StepBackgroundProtection(
                                 .background(AmoledBorder.copy(alpha = 0.55f))
                         )
 
+                        if (hasMissingRecommended && deviceProfile.aggressiveness != BackgroundRestrictionLevel.STANDARD) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.70f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .springPress(onClick = {
+                                        HapticHelper.performTapClick(context)
+                                        appInstance?.let { app ->
+                                            if (deviceProfile.recommendsCpuAntiFreeze) {
+                                                app.config.isCpuAntiFreezeEnabled = true
+                                            }
+                                            if (deviceProfile.recommendsAlarmClockWatchdog) {
+                                                app.config.isAlarmClockWatchdogEnabled = true
+                                            }
+                                            if (deviceProfile.recommendsTrafficPulse) {
+                                                app.config.isTrafficPulseEnabled = true
+                                            }
+                                            app.saveConfig()
+                                            if (deviceProfile.recommendsCpuAntiFreeze) {
+                                                ProxyForegroundService.applyCpuAntiFreezeDirectly(true)
+                                            }
+                                            if (deviceProfile.recommendsAlarmClockWatchdog) {
+                                                ProxyResurrectionManager.applyAlarmClockPreference(context)
+                                            }
+                                            if (deviceProfile.recommendsTrafficPulse) {
+                                                ProxyForegroundService.applyTrafficPulseDirectly(true)
+                                            }
+                                        }
+                                    })
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MirrlyIcon(
+                                        id = R.drawable.ic_cpu_antifreeze,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.onboarding_bg_apply_recommended_btn,
+                                            deviceProfile.firmwareName
+                                        ),
+                                        color = accent,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        val firmwareRecommendationText = stringResource(
+                            R.string.onboarding_bg_recommended_for_firmware,
+                            deviceProfile.firmwareName
+                        )
+
                         OnboardingSurvivalToggleRow(
                             iconRes = R.drawable.ic_cpu_antifreeze,
                             title = stringResource(R.string.settings_cpu_antifreeze_title),
                             description = stringResource(R.string.onboarding_bg_cpu_antifreeze_desc),
-                            recommendation = if (isOemSupported) stringResource(R.string.onboarding_bg_recommended_badge) else null,
+                            recommendation = if (deviceProfile.recommendsCpuAntiFreeze) firmwareRecommendationText else null,
                             checked = isCpuAntiFreeze,
                             onCheckedChange = { checked ->
                                 appInstance?.let { app ->
@@ -1871,15 +2080,13 @@ private fun StepBackgroundProtection(
                             iconRes = R.drawable.ic_watchdog_clock,
                             title = stringResource(R.string.settings_watchdog_alarm_title),
                             description = stringResource(R.string.onboarding_bg_watchdog_desc),
-                            recommendation = null,
+                            recommendation = if (deviceProfile.recommendsAlarmClockWatchdog) firmwareRecommendationText else null,
                             checked = isAlarmClockWatchdog,
                             onCheckedChange = { checked ->
                                 appInstance?.let { app ->
                                     app.config.isAlarmClockWatchdogEnabled = checked
                                     app.saveConfig()
-                                    if (app.prefsManager.isProxyActive()) {
-                                        ProxyResurrectionManager.startWatchdog(context)
-                                    }
+                                    ProxyResurrectionManager.applyAlarmClockPreference(context)
                                 }
                             }
                         )
@@ -1895,7 +2102,7 @@ private fun StepBackgroundProtection(
                             iconRes = R.drawable.ic_traffic_pulse,
                             title = stringResource(R.string.settings_traffic_pulse_title),
                             description = stringResource(R.string.onboarding_bg_traffic_pulse_desc),
-                            recommendation = null,
+                            recommendation = if (deviceProfile.recommendsTrafficPulse) firmwareRecommendationText else null,
                             checked = isTrafficPulse,
                             onCheckedChange = { checked ->
                                 appInstance?.let { app ->

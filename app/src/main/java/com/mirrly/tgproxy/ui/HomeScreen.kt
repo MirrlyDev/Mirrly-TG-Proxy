@@ -214,6 +214,7 @@ fun HomeScreen(
             }
         )
     }
+    var showEcosystemSheet by rememberSaveable { mutableStateOf(false) }
     val currentActiveTab by rememberUpdatedState(activeTab)
     val currentWorkerSwipeEnabled by rememberUpdatedState(isWorkerSwipeEnabled)
     val currentHomeModeSwipeEnabled by rememberUpdatedState(isHomeModeSwipeEnabled)
@@ -378,13 +379,16 @@ fun HomeScreen(
                 com.mirrly.tgproxy.service.MirrlyVpnService.prepare(context)
             }
 
+            val externalVpnActive = com.mirrly.tgproxy.service.ProxyResurrectionManager
+                .isExternalSystemVpnActive(context, isVpnRunning)
+
             val plan = com.mirrly.tgproxy.core.AutostartPolicy.evaluateStartup(
                 proxyAutostartEnabled = app.config.autostartOnBoot,
                 vpnAutostartEnabled = app.config.vpnAutostartOnBoot,
                 isProxyRunning = isProxyRunning,
                 isVpnRunning = isVpnRunning,
                 isSocks5WorkerMissing = isSocks5WorkerMissing,
-                hasVpnPermission = (vpnPrepareIntent == null)
+                hasVpnPermission = (vpnPrepareIntent == null && !externalVpnActive)
             )
 
             if (plan.socks5WorkerMissing) {
@@ -419,6 +423,15 @@ fun HomeScreen(
                 }
             } else if (plan.vpnPermissionMissing) {
                 com.mirrly.tgproxy.core.AppLogger.w("HomeScreen", "Autostart VPN deferred: permission confirmation required")
+            }
+
+            val recoveredProxy = com.mirrly.tgproxy.service.ProxyResurrectionManager.recoverInterruptedSessionOnAppStart(
+                context = context,
+                skipProxy = plan.startProxy || plan.socks5WorkerMissing,
+                skipVpn = plan.startVpn || plan.vpnPermissionMissing
+            )
+            if (recoveredProxy && pendingState == null) {
+                pendingState = ProxyUiState.CONNECTING
             }
         }
     }
@@ -897,9 +910,18 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                TelegramChannelCapsuleButton(
-                    onClick = onOpenTelegramChannel
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TelegramChannelCapsuleButton(
+                        onClick = onOpenTelegramChannel
+                    )
+                    MirrlyAppsCapsuleButton(
+                        accentColor = protoColors.primary,
+                        onClick = { showEcosystemSheet = true }
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(3.dp))
 
@@ -1828,6 +1850,12 @@ fun HomeScreen(
                     onDismiss = { showSleepTimerDialog = false }
                 )
             }
+
+            MirrlyEcosystemSheet(
+                visible = showEcosystemSheet,
+                accentColor = protoColors.primary,
+                onDismiss = { showEcosystemSheet = false }
+            )
 
             if (showConnectDialog) {
                 TelegramConnectDialog(

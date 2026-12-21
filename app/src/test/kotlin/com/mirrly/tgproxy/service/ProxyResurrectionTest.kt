@@ -19,6 +19,7 @@
 package com.mirrly.tgproxy.service
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +51,133 @@ class ProxyResurrectionTest {
         val workerClass = ProxyResurrectionWorker::class.java
         assertNotNull(workerClass)
         assertEquals("com.mirrly.tgproxy.service.ProxyResurrectionWorker", workerClass.name)
+    }
+
+    @Test
+    fun testAlarmStrategyRespectsUserDisableOverride() {
+        assertEquals(
+            ProxyResurrectionManager.WatchdogAlarmStrategy.ALARM_CLOCK,
+            ProxyResurrectionManager.resolveAlarmStrategy(preferAlarmClock = true, canScheduleExact = true)
+        )
+        assertEquals(
+            ProxyResurrectionManager.WatchdogAlarmStrategy.ALARM_CLOCK,
+            ProxyResurrectionManager.resolveAlarmStrategy(preferAlarmClock = true, canScheduleExact = false)
+        )
+        assertEquals(
+            ProxyResurrectionManager.WatchdogAlarmStrategy.EXACT_ALLOW_WHILE_IDLE,
+            ProxyResurrectionManager.resolveAlarmStrategy(preferAlarmClock = false, canScheduleExact = true)
+        )
+        assertEquals(
+            ProxyResurrectionManager.WatchdogAlarmStrategy.INEXACT_ALLOW_WHILE_IDLE,
+            ProxyResurrectionManager.resolveAlarmStrategy(preferAlarmClock = false, canScheduleExact = false)
+        )
+    }
+
+    @Test
+    fun testIsSameBootSessionContract() {
+        assertTrue(ProxyResurrectionManager.isSameBootSession(savedBootCount = 12, currentBootCount = 12))
+        assertFalse(ProxyResurrectionManager.isSameBootSession(savedBootCount = 11, currentBootCount = 12))
+        assertTrue(ProxyResurrectionManager.isSameBootSession(savedBootCount = -1, currentBootCount = 12))
+        assertTrue(ProxyResurrectionManager.isSameBootSession(savedBootCount = 12, currentBootCount = -1))
+    }
+
+    @Test
+    fun testShouldRecoverInterruptedFlagContract() {
+        // Active in current boot and not yet running -> recover
+        assertTrue(
+            ProxyResurrectionManager.shouldRecoverInterruptedFlag(
+                isMarkedActive = true,
+                savedBootCount = 42,
+                currentBootCount = 42,
+                isAlreadyRunning = false,
+                alreadyRequestedByAutostart = false
+            )
+        )
+        // Unknown boot count (-1) falls back to recovery when active and not running
+        assertTrue(
+            ProxyResurrectionManager.shouldRecoverInterruptedFlag(
+                isMarkedActive = true,
+                savedBootCount = -1,
+                currentBootCount = 42,
+                isAlreadyRunning = false,
+                alreadyRequestedByAutostart = false
+            )
+        )
+        // Stale flag from previous OS boot -> do not recover
+        assertFalse(
+            ProxyResurrectionManager.shouldRecoverInterruptedFlag(
+                isMarkedActive = true,
+                savedBootCount = 41,
+                currentBootCount = 42,
+                isAlreadyRunning = false,
+                alreadyRequestedByAutostart = false
+            )
+        )
+        // Already running -> do not recover
+        assertFalse(
+            ProxyResurrectionManager.shouldRecoverInterruptedFlag(
+                isMarkedActive = true,
+                savedBootCount = 42,
+                currentBootCount = 42,
+                isAlreadyRunning = true,
+                alreadyRequestedByAutostart = false
+            )
+        )
+        // Already requested by autostart -> do not duplicate
+        assertFalse(
+            ProxyResurrectionManager.shouldRecoverInterruptedFlag(
+                isMarkedActive = true,
+                savedBootCount = 42,
+                currentBootCount = 42,
+                isAlreadyRunning = false,
+                alreadyRequestedByAutostart = true
+            )
+        )
+        // Intentionally stopped -> do not recover
+        assertFalse(
+            ProxyResurrectionManager.shouldRecoverInterruptedFlag(
+                isMarkedActive = false,
+                savedBootCount = 42,
+                currentBootCount = 42,
+                isAlreadyRunning = false,
+                alreadyRequestedByAutostart = false
+            )
+        )
+    }
+
+    @Test
+    fun testShouldSuppressVpnForExternalOwnerContract() {
+        // Our VPN already running -> do not suppress
+        assertFalse(
+            ProxyResurrectionManager.shouldSuppressVpnForExternalOwner(
+                isOurVpnRunning = true,
+                hasVpnPermission = false,
+                hasActiveVpnTransport = true
+            )
+        )
+        // VPN permission missing (revoked by AdGuard / another VPN) -> suppress
+        assertTrue(
+            ProxyResurrectionManager.shouldSuppressVpnForExternalOwner(
+                isOurVpnRunning = false,
+                hasVpnPermission = false,
+                hasActiveVpnTransport = false
+            )
+        )
+        // Active external TRANSPORT_VPN even if prepare() transiently returned null -> suppress
+        assertTrue(
+            ProxyResurrectionManager.shouldSuppressVpnForExternalOwner(
+                isOurVpnRunning = false,
+                hasVpnPermission = true,
+                hasActiveVpnTransport = true
+            )
+        )
+        // No external VPN and permission granted -> allow
+        assertFalse(
+            ProxyResurrectionManager.shouldSuppressVpnForExternalOwner(
+                isOurVpnRunning = false,
+                hasVpnPermission = true,
+                hasActiveVpnTransport = false
+            )
+        )
     }
 }

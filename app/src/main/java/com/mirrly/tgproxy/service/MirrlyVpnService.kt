@@ -1169,8 +1169,14 @@ class MirrlyVpnService : VpnService() {
         } catch (_: Exception) {}
         val app = MirrlyApplication.instance
         if (app.prefsManager.isVpnModeEnabled() && _vpnStatus.value.isRunning) {
-            AppLogger.w(TAG, "MirrlyVpnService destroyed by OS while active in preferences. Scheduling resurrection...")
-            ProxyResurrectionManager.schedule(this)
+            if (VpnService.prepare(this) != null) {
+                AppLogger.w(TAG, "MirrlyVpnService destroyed after VPN permission revocation; clearing active flag instead of resurrecting")
+                app.prefsManager.setVpnModeEnabled(false)
+                ProxyResurrectionManager.cancelIfNoActiveServices(this)
+            } else {
+                AppLogger.w(TAG, "MirrlyVpnService destroyed by OS while active in preferences. Scheduling resurrection...")
+                ProxyResurrectionManager.schedule(this)
+            }
         }
         // Гарантируем переход в IDLE для UI вне зависимости от незавершённых корутин
         updateState(VpnInternalState.IDLE)

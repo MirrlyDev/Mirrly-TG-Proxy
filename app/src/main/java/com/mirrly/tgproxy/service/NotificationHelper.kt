@@ -36,7 +36,6 @@ object NotificationHelper {
     const val FAILOVER_CHANNEL_ID = "mirrly_failover_channel"
     const val FAILOVER_NOTIFICATION_ID = 5005
     const val PORT_CONFLICT_NOTIFICATION_ID = 5008
-    const val SOCKS5_FLOWSEAL_FALLBACK_NOTIFICATION_ID = 5009
     const val EXTRA_OPEN_PORT_CONFLICT = "extra_open_port_conflict"
 
     const val BATTERY_GUARD_CHANNEL_ID = "mirrly_battery_guard_channel"
@@ -180,34 +179,6 @@ object NotificationHelper {
             message = message,
             onlyAlertOnce = false
         )
-    }
-
-    fun showSocks5FlowsealFallbackNotification(
-        context: Context,
-        notice: Socks5UplinkPolicy.QuickTileNotice
-    ) {
-        val (titleRes, bodyRes) = when (notice) {
-            Socks5UplinkPolicy.QuickTileNotice.NO_AUTH_NO_WORKERS ->
-                R.string.notif_socks5_tile_flowseal_no_auth_title to R.string.notif_socks5_tile_flowseal_no_auth_body
-            Socks5UplinkPolicy.QuickTileNotice.NO_WORKER_FALLBACK ->
-                R.string.notif_socks5_tile_flowseal_no_worker_title to R.string.notif_socks5_tile_flowseal_no_worker_body
-            Socks5UplinkPolicy.QuickTileNotice.NONE -> return
-        }
-        showChannelFailoverNotice(
-            context = context,
-            notificationId = SOCKS5_FLOWSEAL_FALLBACK_NOTIFICATION_ID,
-            requestCode = SOCKS5_FLOWSEAL_FALLBACK_NOTIFICATION_ID,
-            title = context.getString(titleRes),
-            message = context.getString(bodyRes),
-            onlyAlertOnce = true
-        )
-    }
-
-    fun cancelSocks5FlowsealFallbackNotification(context: Context) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        try {
-            manager.cancel(SOCKS5_FLOWSEAL_FALLBACK_NOTIFICATION_ID)
-        } catch (_: Exception) {}
     }
 
     fun buildNotification(

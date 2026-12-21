@@ -21,6 +21,7 @@ import com.mirrly.tgproxy.core.NativeProxy
 import com.mirrly.tgproxy.core.ProxyMode
 import com.mirrly.tgproxy.core.VpnSocketProtector
 import com.mirrly.tgproxy.service.MirrlyVpnService
+import com.mirrly.tgproxy.service.ProcessExitTracker
 import com.mirrly.tgproxy.service.WorkerFailoverManager
 import com.mirrly.tgproxy.service.masque.MasqueIdentityStore
 import com.mirrly.tgproxy.service.masque.MasquePreferences
@@ -114,7 +115,12 @@ object DiagnosticReportGenerator {
             sb.append("- **Поддерживаемые ABI**: `").append(Build.SUPPORTED_ABIS.joinToString(", ")).append("`\n")
             sb.append("- **Модель**: `").append(sanitizeText("${Build.MANUFACTURER} ${Build.MODEL}")).append("`\n")
             sb.append("- **Android OS**: `Android ").append(Build.VERSION.RELEASE)
-                .append(" (API ").append(Build.VERSION.SDK_INT).append(")`\n\n")
+                .append(" (API ").append(Build.VERSION.SDK_INT).append(")`\n")
+            runCatching { ProcessExitTracker.getRecentExitsSnapshot(1).firstOrNull() }.getOrNull()?.let { lastExit ->
+                sb.append("- **Последнее завершение процесса (OS)**: `")
+                    .append(sanitizeText(ProcessExitTracker.formatExitLine(lastExit))).append("`\n")
+            }
+            sb.append("\n")
 
             sb.append("#### 2. Сетевой стек\n")
             sb.append("- **Тип соединения**: `").append(netType).append("`\n")
@@ -151,7 +157,9 @@ object DiagnosticReportGenerator {
             sb.append("- **RTT (пинг)**: `").append(server.currentPingMs).append(" мс`\n")
             sb.append("- **Джиттер**: `").append(stats.jitterMs).append(" мс`\n")
             sb.append("- **Успешность доставки проб**: `").append(stats.healthSuccessRate).append("%`\n")
-            sb.append("- **Последний сбой**: `").append(stats.lastFailureType.description).append("`\n\n")
+            sb.append("- **Последний сбой**: `").append(stats.lastFailureType.description).append("`\n")
+            appendEngineAutopilotDiagnostics(sb, isRussian = true, app = app)
+            sb.append("\n")
 
             sb.append("#### 5. Статус отказоустойчивости (Failover)\n")
             if (effectiveRoute.usesWorker) {
@@ -181,7 +189,12 @@ object DiagnosticReportGenerator {
             sb.append("- **Supported ABIs**: `").append(Build.SUPPORTED_ABIS.joinToString(", ")).append("`\n")
             sb.append("- **Model**: `").append(sanitizeText("${Build.MANUFACTURER} ${Build.MODEL}")).append("`\n")
             sb.append("- **Android OS**: `Android ").append(Build.VERSION.RELEASE)
-                .append(" (API ").append(Build.VERSION.SDK_INT).append(")`\n\n")
+                .append(" (API ").append(Build.VERSION.SDK_INT).append(")`\n")
+            runCatching { ProcessExitTracker.getRecentExitsSnapshot(1).firstOrNull() }.getOrNull()?.let { lastExit ->
+                sb.append("- **Last OS Process Exit**: `")
+                    .append(sanitizeText(ProcessExitTracker.formatExitLine(lastExit))).append("`\n")
+            }
+            sb.append("\n")
 
             sb.append("#### 2. Network Stack\n")
             sb.append("- **Connection Type**: `").append(netType).append("`\n")
@@ -218,7 +231,9 @@ object DiagnosticReportGenerator {
             sb.append("- **RTT (Ping)**: `").append(server.currentPingMs).append(" ms`\n")
             sb.append("- **Jitter**: `").append(stats.jitterMs).append(" ms`\n")
             sb.append("- **Probe Success Rate**: `").append(stats.healthSuccessRate).append("%`\n")
-            sb.append("- **Last Failure**: `").append(stats.lastFailureType.description).append("`\n\n")
+            sb.append("- **Last Failure**: `").append(stats.lastFailureType.description).append("`\n")
+            appendEngineAutopilotDiagnostics(sb, isRussian = false, app = app)
+            sb.append("\n")
 
             sb.append("#### 5. Failover Status\n")
             if (effectiveRoute.usesWorker) {
@@ -240,6 +255,40 @@ object DiagnosticReportGenerator {
         }
 
         return sb.toString()
+    }
+
+    private fun appendEngineAutopilotDiagnostics(
+        sb: StringBuilder,
+        isRussian: Boolean,
+        app: MirrlyApplication
+    ) {
+        val modeCode = app.prefsManager.getAutoPilotMode()
+        val modeName = when (modeCode) {
+            0 -> "OFF"
+            2 -> "EMERGENCY_RESCUE"
+            else -> "FULL_AUTO"
+        }
+        val statsJson = runCatching { NativeProxy.getStatsJson()?.let { JSONObject(it) } }.getOrNull()
+        val settingsJson = runCatching { NativeProxy.getEngineSettingsJson()?.let { JSONObject(it) } }.getOrNull()
+        val netOk = statsJson?.optBoolean("plane_network_online", true) ?: true
+        val chatsOk = statsJson?.optBoolean("plane_chats_ok", true) ?: true
+        val mediaOk = statsJson?.optBoolean("plane_media_ok", true) ?: true
+        val rescueApplied = statsJson?.optBoolean("emergency_rescue_applied", false) ?: false
+        val rescueReason = statsJson?.optString("emergency_rescue_reason", "").orEmpty()
+        val effectiveMode = settingsJson?.optInt("autopilot_mode", modeCode) ?: modeCode
+        if (isRussian) {
+            sb.append("- **Auto-Pilot**: `").append(modeName).append(" (engine=").append(effectiveMode).append(")`\n")
+            sb.append("- **Контуры связи**: `net=").append(netOk).append(", chats=").append(chatsOk).append(", media=").append(mediaOk).append("`\n")
+            if (rescueApplied) {
+                sb.append("- **Аварийное восстановление**: `").append(rescueReason.ifBlank { "active" }).append("`\n")
+            }
+        } else {
+            sb.append("- **Auto-Pilot**: `").append(modeName).append(" (engine=").append(effectiveMode).append(")`\n")
+            sb.append("- **Traffic Planes**: `net=").append(netOk).append(", chats=").append(chatsOk).append(", media=").append(mediaOk).append("`\n")
+            if (rescueApplied) {
+                sb.append("- **Emergency Rescue**: `").append(rescueReason.ifBlank { "active" }).append("`\n")
+            }
+        }
     }
 
     private fun appendVpnDiagnostics(

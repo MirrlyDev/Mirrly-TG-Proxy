@@ -537,7 +537,7 @@ fun WorkerGuideScreen(
 
     if (showDeployConfirmDialog) {
         ExternalLinkConfirmDialog(
-            url = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/tree/main/tools/deploy-worker",
+            url = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/tree/main/tools/deploy-worker",
             title = stringResource(R.string.cf_guide_link_autodeploy_title),
             description = stringResource(R.string.cf_guide_link_autodeploy_desc),
             onDismiss = { showDeployConfirmDialog = false }

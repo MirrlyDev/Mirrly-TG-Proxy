@@ -4,7 +4,7 @@
 
 1) Быстрая подготовка (локально)
 - Клонирование:
-  git clone https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy.git
+  git clone https://github.com/MirrlyDev/Mirrly-TG-Proxy.git
   cd Mirrly-TG-Proxy
 - Требования для сборки:
   - JDK 17+
@@ -49,7 +49,7 @@
 - Весь проект распространяется под GPLv3. Отправляя PR вы подтверждаете, что имеете право вносить эти изменения и что ваш вклад может быть опубликован под GPLv3.
 
 8) Вопросы и помощь
-- Для общих вопросов используйте Issues: https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/issues
+- Для общих вопросов используйте Issues: https://github.com/MirrlyDev/Mirrly-TG-Proxy/issues
 - Для сообщений об уязвимостях см. .github/SECURITY.md
 
 Спасибо за вклад! Если нужна помощь с локальной средой — напишите issue с тегом "help wanted" и мы поможем.

@@ -71,6 +71,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.mirrly.tgproxy.MirrlyApplication
 import com.mirrly.tgproxy.R
 import com.mirrly.tgproxy.service.OemAutostartHelper
+import com.mirrly.tgproxy.service.OemFamily
 import com.mirrly.tgproxy.service.ProxyForegroundService
 import com.mirrly.tgproxy.service.ProxyResurrectionManager
 import com.mirrly.tgproxy.service.ScheduleManager
@@ -135,8 +136,11 @@ fun SettingsSystemTab(
     var batteryGuardThreshold by remember(app.config.batteryGuardThreshold) {
         mutableStateOf(app.config.batteryGuardThreshold)
     }
-    val oemBrandName = remember { OemAutostartHelper.getOemBrandName() }
-    val isOemAutostartSupported = remember { OemAutostartHelper.isOemAutostartSupported() }
+    val isAlarmClockWatchdogEnabled by prefs.isAlarmClockWatchdogEnabledFlow.collectAsState()
+    val isCpuAntiFreezeEnabled by prefs.isCpuAntiFreezeEnabledFlow.collectAsState()
+    val deviceProfile = remember { OemAutostartHelper.getDeviceProfile() }
+    val oemBrandName = deviceProfile.firmwareLabel
+    val isOemAutostartSupported = deviceProfile.requiresOemStartupStep
 
     val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
     var isIgnoringBatteryOptimizations by remember {
@@ -409,6 +413,46 @@ fun SettingsSystemTab(
 
                         SettingsRowDivider()
 
+                        SettingsSwitchRow(
+                            rowKey = "sys_cpu_antifreeze",
+                            title = stringResource(R.string.settings_cpu_antifreeze_title),
+                            inlineDesc = stringResource(R.string.settings_inline_cpu_antifreeze),
+                            checked = isCpuAntiFreezeEnabled,
+                            onCheckedChange = { checked ->
+                                app.config.isCpuAntiFreezeEnabled = checked
+                                app.saveConfig()
+                                ProxyForegroundService.applyCpuAntiFreezeDirectly(checked)
+                            },
+                            expandedInfoKey = expandedInfoKey,
+                            onToggleInfo = onToggleInfo,
+                            accentColor = accent,
+                            leadingIcon = R.drawable.ic_cpu_antifreeze,
+                            extraHint = stringResource(R.string.settings_cpu_antifreeze_firmware),
+                            enabled = true
+                        )
+
+                        SettingsRowDivider()
+
+                        SettingsSwitchRow(
+                            rowKey = "sys_watchdog",
+                            title = stringResource(R.string.settings_watchdog_alarm_title),
+                            inlineDesc = stringResource(R.string.settings_inline_watchdog),
+                            checked = isAlarmClockWatchdogEnabled,
+                            onCheckedChange = { checked ->
+                                app.config.isAlarmClockWatchdogEnabled = checked
+                                app.saveConfig()
+                                ProxyResurrectionManager.applyAlarmClockPreference(context)
+                            },
+                            expandedInfoKey = expandedInfoKey,
+                            onToggleInfo = onToggleInfo,
+                            accentColor = accent,
+                            leadingIcon = R.drawable.ic_watchdog_clock,
+                            extraHint = stringResource(R.string.settings_watchdog_alarm_firmware),
+                            enabled = true
+                        )
+
+                        SettingsRowDivider()
+
                         // OEM Autostart shortcuts
                         val oemInfoVisible = expandedInfoKey == "sys_oem_autostart"
                         Column(
@@ -449,59 +493,157 @@ fun SettingsSystemTab(
                                 extraHint = stringResource(R.string.settings_oem_autostart_firmware)
                             )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .border(
-                                            1.dp,
-                                            if (isOemAutostartSupported) accent.copy(alpha = 0.55f) else AmoledBorder,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .springPress(onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            OemAutostartHelper.openAutostartSettings(context)
-                                        })
-                                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
+                            if (deviceProfile.hasSeparateBackgroundPowerAction && deviceProfile.oemFamily != OemFamily.SAMSUNG) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_oem_autostart_btn),
-                                        color = if (isOemAutostartSupported) accent else TextWhite,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .border(
+                                                    1.dp,
+                                                    if (isOemAutostartSupported) accent.copy(alpha = 0.55f) else AmoledBorder,
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .springPress(onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    OemAutostartHelper.openAutostartSettings(context)
+                                                })
+                                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.settings_oem_autostart_btn),
+                                                color = if (isOemAutostartSupported) accent else TextWhite,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .border(
+                                                    1.dp,
+                                                    if (isOemAutostartSupported) accent.copy(alpha = 0.55f) else AmoledBorder,
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .springPress(onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    OemAutostartHelper.openBackgroundPowerSettings(context)
+                                                })
+                                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.settings_oem_bg_power_btn),
+                                                color = if (isOemAutostartSupported) accent else TextWhite,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(
+                                                1.dp,
+                                                if (isIgnoringBatteryOptimizations) accent.copy(alpha = 0.55f) else AmoledBorder,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .springPress(onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                OemAutostartHelper.requestIgnoreBatteryOptimizations(context)
+                                            })
+                                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_oem_battery_unrestricted_btn),
+                                            color = if (isIgnoringBatteryOptimizations) accent else TextWhite,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .border(
-                                            1.dp,
-                                            if (isIgnoringBatteryOptimizations) accent.copy(alpha = 0.55f) else AmoledBorder,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .springPress(onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            OemAutostartHelper.requestIgnoreBatteryOptimizations(context)
-                                        })
-                                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_oem_battery_unrestricted_btn),
-                                        color = if (isIgnoringBatteryOptimizations) accent else TextWhite,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(
+                                                1.dp,
+                                                if (isOemAutostartSupported) accent.copy(alpha = 0.55f) else AmoledBorder,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .springPress(onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                if (deviceProfile.oemFamily == OemFamily.SAMSUNG) {
+                                                    OemAutostartHelper.openBackgroundPowerSettings(context)
+                                                } else {
+                                                    OemAutostartHelper.openAutostartSettings(context)
+                                                }
+                                            })
+                                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (deviceProfile.oemFamily == OemFamily.SAMSUNG) {
+                                                    R.string.settings_oem_bg_power_btn
+                                                } else {
+                                                    R.string.settings_oem_autostart_btn
+                                                }
+                                            ),
+                                            color = if (isOemAutostartSupported) accent else TextWhite,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(
+                                                1.dp,
+                                                if (isIgnoringBatteryOptimizations) accent.copy(alpha = 0.55f) else AmoledBorder,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .springPress(onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                OemAutostartHelper.requestIgnoreBatteryOptimizations(context)
+                                            })
+                                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_oem_battery_unrestricted_btn),
+                                            color = if (isIgnoringBatteryOptimizations) accent else TextWhite,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -89,6 +89,7 @@ fun SettingsAutopilotTab(
     val scope = rememberCoroutineScope()
 
     val autoPilotEnabled by prefs.autoPilotEnabledFlow.collectAsState()
+    val autoPilotMode by prefs.autoPilotModeFlow.collectAsState()
     var status by remember { mutableStateOf<AutoPilotCalibrationStatus?>(PreflightDiagnosticsEngine.autoPilotStatus.value) }
     var hasLocationPermission by remember { mutableStateOf(NetworkIdentityResolver.hasLocationPermission(context)) }
     var currentNetworkKey by remember { mutableStateOf("") }
@@ -131,7 +132,10 @@ fun SettingsAutopilotTab(
             SettingsGroupHeader(title = stringResource(R.string.autopilot_sheet_badge))
             SettingsGroupCard {
                 val statusSummary = when {
-                    !autoPilotEnabled -> stringResource(R.string.autopilot_home_pill_off)
+                    autoPilotMode == 0 -> stringResource(R.string.autopilot_home_pill_off)
+                    autoPilotMode == 2 && status?.emergencyRescueApplied == true ->
+                        stringResource(R.string.autopilot_rescue_active, status?.emergencyRescueReason?.ifBlank { "active" } ?: "active")
+                    autoPilotMode == 2 -> stringResource(R.string.autopilot_mode_rescue)
                     isRunning -> stringResource(R.string.autopilot_status_running, status?.progressPercent ?: 0)
                     status?.state == "cached_ready" -> stringResource(R.string.autopilot_status_cached)
                     status?.state == "timed_out_partial_started" -> stringResource(R.string.autopilot_status_timeout)
@@ -142,15 +146,133 @@ fun SettingsAutopilotTab(
                     rowKey = "ap_tab_enabled",
                     title = stringResource(R.string.autopilot_switch_title),
                     inlineDesc = stringResource(R.string.autopilot_switch_inline),
-                    checked = autoPilotEnabled,
-                    onCheckedChange = { prefs.setAutoPilotEnabled(it) },
+                    checked = autoPilotMode != 0,
+                    onCheckedChange = { enabled ->
+                        prefs.setAutoPilotMode(if (enabled) 1 else 0)
+                    },
                     expandedInfoKey = expandedInfoKey,
                     onToggleInfo = onToggleInfo,
                     accentColor = accent,
                     leadingIcon = R.drawable.ic_shield,
                     statusText = statusSummary,
-                    statusColor = if (autoPilotEnabled) accent else TextMuted
+                    statusColor = if (autoPilotMode != 0) accent else TextMuted
                 )
+                SettingsRowDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.autopilot_mode_label),
+                        color = TextMuted,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SettingsOptionChip(
+                            label = stringResource(R.string.autopilot_mode_off),
+                            selected = autoPilotMode == 0,
+                            onClick = { prefs.setAutoPilotMode(0) },
+                            accentColor = accent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SettingsOptionChip(
+                            label = stringResource(R.string.autopilot_mode_full),
+                            selected = autoPilotMode == 1,
+                            onClick = { prefs.setAutoPilotMode(1) },
+                            accentColor = accent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SettingsOptionChip(
+                            label = stringResource(R.string.autopilot_mode_rescue),
+                            selected = autoPilotMode == 2,
+                            onClick = { prefs.setAutoPilotMode(2) },
+                            accentColor = accent,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (autoPilotMode == 2) {
+                        Text(
+                            text = stringResource(R.string.autopilot_mode_rescue_desc),
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+                if (status != null) {
+                    SettingsRowDivider()
+                    val st = status!!
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.autopilot_planes_label),
+                            color = TextMuted,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                stringResource(R.string.autopilot_plane_net) to st.planeNetworkOnline,
+                                stringResource(R.string.autopilot_plane_chats) to st.planeChatsOk,
+                                stringResource(R.string.autopilot_plane_media) to st.planeMediaOk
+                            ).forEach { (planeTitle, ok) ->
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(
+                                            1.dp,
+                                            if (ok) accent.copy(alpha = 0.45f) else Color(0xFFEF4444).copy(alpha = 0.65f),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (ok) accent else Color(0xFFEF4444))
+                                    )
+                                    Text(
+                                        text = planeTitle,
+                                        color = if (ok) TextWhite else Color(0xFFEF4444),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (st.emergencyRescueApplied) {
+                            val rescueLine = if (st.emergencyRescueRecovered) {
+                                "${stringResource(R.string.autopilot_rescue_active, st.emergencyRescueReason.ifBlank { "auto" })} · ${stringResource(R.string.autopilot_rescue_recovered)}"
+                            } else {
+                                stringResource(R.string.autopilot_rescue_active, st.emergencyRescueReason.ifBlank { "auto" })
+                            }
+                            Text(
+                                text = rescueLine,
+                                color = if (st.emergencyRescueRecovered) accent else Color(0xFFF59E0B),
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
                 if (currentNetworkKey.isNotEmpty()) {
                     SettingsRowDivider()
                     Row(
@@ -190,13 +312,13 @@ fun SettingsAutopilotTab(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     scope.launch(Dispatchers.IO) {
-                        if (!autoPilotEnabled) {
+                        if (autoPilotMode != 1) {
                             withContext(Dispatchers.Main) {
-                                prefs.setAutoPilotEnabled(true)
+                                prefs.setAutoPilotMode(1)
                             }
                         }
                         NativeProxy.setCfProxyCacheDir(context.cacheDir.absolutePath)
-                        NativeProxy.setAutoPilotEnabled(true)
+                        NativeProxy.setAutoPilotMode(1)
                         val workerDom = app.config.getEffectiveCfDomain()
                         val probeDom = if (app.config.isSocks5Mode) {
                             if (app.config.socks5UplinkMode == 1) "" else workerDom

@@ -102,7 +102,7 @@ fun getLinkDetails(context: Context, url: String, customTitle: String? = null, c
                         description = context.getString(R.string.ext_link_profile_desc, username)
                     )
                 }
-                // 8. Repository Main Page (EXACTLY 2 segments after github.com, e.g. github.com/joycecurcirt539-dot/Mirrly-TG-Proxy)
+                // 8. Repository Main Page (EXACTLY 2 segments after github.com, e.g. github.com/MirrlyDev/Mirrly-TG-Proxy)
                 segments.size == 2 -> {
                     val repoName = segments[1]
                     LinkDetails(

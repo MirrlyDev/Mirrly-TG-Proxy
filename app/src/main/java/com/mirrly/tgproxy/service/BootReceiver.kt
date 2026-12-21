@@ -54,13 +54,15 @@ class BootReceiver : BroadcastReceiver() {
                 MirrlyVpnService.prepare(context)
             }
 
+            val externalVpnActive = ProxyResurrectionManager.isExternalSystemVpnActive(context, isOurVpnRunning = false)
+
             val plan = AutostartPolicy.evaluateStartup(
                 proxyAutostartEnabled = config.autostartOnBoot,
                 vpnAutostartEnabled = config.vpnAutostartOnBoot,
                 isProxyRunning = false,
                 isVpnRunning = false,
                 isSocks5WorkerMissing = isSocks5WorkerMissing,
-                hasVpnPermission = (vpnPrep == null)
+                hasVpnPermission = (vpnPrep == null && !externalVpnActive)
             )
 
             if (plan.socks5WorkerMissing) {

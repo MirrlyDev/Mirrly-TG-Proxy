@@ -19,13 +19,13 @@
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers_&_WARP-1E293B?logo=cloudflare&logoColor=F38020)](https://workers.cloudflare.com)
 [![NDK](https://img.shields.io/badge/NDK-Rust_&_C++-1E293B?logo=cplusplus&logoColor=00599C)](https://developer.android.com/ndk)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v2.1.4-1E293B?logo=github&logoColor=00E676)](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.1.5-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
 [![Language](https://img.shields.io/badge/Язык-RU_%7C_EN_%7C_FA-1E293B?logo=translate&logoColor=26A5E4)](#7-интерфейс-приложения)
 [![Genesis](https://img.shields.io/badge/Генезис-27.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
-[![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/Mirrly-TG-Proxy/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases)
-[![Stars](https://img.shields.io/github/stars/joycecurcirt539-dot/Mirrly-TG-Proxy?color=1E293B&logo=github&logoColor=F5A623)](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/stargazers)
-[![Closed Issues](https://img.shields.io/github/issues-closed/joycecurcirt539-dot/Mirrly-TG-Proxy?color=1E293B&logo=github&logoColor=28A745)](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/issues?q=is%3Aissue+is%3Aclosed)
-[![Issues](https://img.shields.io/github/issues-closed/joycecurcirt539-dot/Mirrly-TG-Proxy?color=1E293B&logo=github&logoColor=E53935)](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/issues)
+[![Downloads](https://img.shields.io/github/downloads/MirrlyDev/Mirrly-TG-Proxy/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
+[![Stars](https://img.shields.io/github/stars/MirrlyDev/Mirrly-TG-Proxy?color=1E293B&logo=github&logoColor=F5A623)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/stargazers)
+[![Closed Issues](https://img.shields.io/github/issues-closed/MirrlyDev/Mirrly-TG-Proxy?color=1E293B&logo=github&logoColor=28A745)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/issues?q=is%3Aissue+is%3Aclosed)
+[![Issues](https://img.shields.io/github/issues-closed/MirrlyDev/Mirrly-TG-Proxy?color=1E293B&logo=github&logoColor=E53935)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/issues)
 <br/>
 [![Telegram](https://img.shields.io/badge/Telegram-Канал-1E293B?logo=telegram&logoColor=26A5E4)](https://t.me/WhyOkyHb)
 [![Privacy](https://img.shields.io/badge/Приватность-No_Logs-1E293B)](#15-безопасность-и-условия-использования)
@@ -40,16 +40,16 @@
 <br/>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/blob/output/github-contribution-grid-snake-dark.svg?raw=true">
-  <source media="(prefers-color-scheme: light)" srcset="https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/blob/output/github-contribution-grid-snake.svg?raw=true">
-  <img alt="github contribution grid snake animation" src="https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/blob/output/github-contribution-grid-snake.svg?raw=true">
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/MirrlyDev/Mirrly-TG-Proxy/blob/output/github-contribution-grid-snake-dark.svg?raw=true">
+  <source media="(prefers-color-scheme: light)" srcset="https://github.com/MirrlyDev/Mirrly-TG-Proxy/blob/output/github-contribution-grid-snake.svg?raw=true">
+  <img alt="github contribution grid snake animation" src="https://github.com/MirrlyDev/Mirrly-TG-Proxy/blob/output/github-contribution-grid-snake.svg?raw=true">
 </picture>
 
 ---
 
 <h3>Поддержать разработку</h3>
 
-Mirrly TG Proxy — бесплатное приложение с открытым исходным кодом. Поддержать дальнейшее развитие проекта можно банковской картой, через СБП, Mir Pay или Яндекс Пэй:
+Mirrly TG Proxy — бесплатное приложение с открытым исходным кодом. Поддержать дальнейшее развитие проекта можно банковской картой, через СБП, Mir Pay, Яндекс Пэй или криптовалютой:
 
 <br/>
 
@@ -58,6 +58,23 @@ Mirrly TG Proxy — бесплатное приложение с открыты�
 [![Яндекс Чаевые](https://img.shields.io/badge/Яндекс_Чаевые-СБП_%C2%B7_Яндекс_Пэй-1E293B?style=for-the-badge&labelColor=0F172A&logo=lightning&logoColor=FFCC00)](https://tips.yandex.ru/guest/payment/3754149)
 &nbsp;
 [![DaLink](https://img.shields.io/badge/DaLink-Карты_%C2%B7_Кошельки-1E293B?style=for-the-badge&labelColor=0F172A&logo=githubsponsors&logoColor=26A5E4)](https://dalink.to/cartneyzix)
+
+<br/>
+
+<details>
+<summary><b>Криптовалюта (USDT: TON · TRC20 · ERC20)</b></summary>
+
+<br/>
+
+| Монета | Сеть | Адрес |
+| :--- | :--- | :--- |
+| **USDT** | TON | `UQB7l819Ov3h35PGVn2O35xiDZhMSenXbTVyDFYmA22OOOiN` |
+| **USDT** | TRON (TRC20) | `TJM5rwzE3YDn6txr9mA85BkVpoaQ1gNHdX` |
+| **USDT** | Ethereum (ERC20) | `0x8b84c9364e9098EB001815ad6ccDcf0Ac336c2D6` |
+
+<sub>Отправляйте только USDT в выбранной сети.</sub>
+
+</details>
 
 ---
 
@@ -331,7 +348,7 @@ flowchart TD
 
 ## 8. Быстрый старт и установка
 
-1. Скачайте установочный пакет со страницы [Релизы GitHub](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases).
+1. Скачайте установочный пакет со страницы [Релизы GitHub](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases).
 2. Выберите подходящий файл APK для вашего устройства:
    * **`app-universal-release.apk`**: универсальная сборка со всеми нативными библиотеками (ARM64, ARMv7, x86, x86_64). Подходит для любого Android-устройства. Основной файл для автообновлений.
    * **`app-arm64-v8a-release.apk`**: оптимизированная сборка для большинства современных смартфонов и планшетов (64-битные процессоры ARM). Обладает наименьшим размером файла.
@@ -385,7 +402,7 @@ flowchart TD
 
 #### Вариант B: PowerShell (одной строкой)
 ```powershell
-irm https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly-TG-Proxy/main/tools/deploy-worker/deploy.ps1 | iex
+irm https://raw.githubusercontent.com/MirrlyDev/Mirrly-TG-Proxy/main/tools/deploy-worker/deploy.ps1 | iex
 ```
 
 #### Вариант C: Linux / macOS / WSL
@@ -460,7 +477,7 @@ Mirrly TG Proxy/
 
 ```bash
 # 1. Клонирование репозитория
-git clone https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy.git
+git clone https://github.com/MirrlyDev/Mirrly-TG-Proxy.git
 cd Mirrly-TG-Proxy
 
 # 2. Компиляция нативного Rust-ядра под все 4 архитектуры ABI
@@ -482,7 +499,7 @@ chmod +x tools/build/build_native.sh
 
 <div align="center">
 
-[![Activity Graph](https://github-readme-activity-graph.vercel.app/graph?username=joycecurcirt539-dot&repo=Mirrly-TG-Proxy&theme=tokyo-night&hide_border=true)](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy)
+[![Activity Graph](https://github-readme-activity-graph.vercel.app/graph?username=MirrlyDev&repo=Mirrly-TG-Proxy&theme=tokyo-night&hide_border=true)](https://github.com/MirrlyDev/Mirrly-TG-Proxy)
 
 </div>
 
@@ -490,11 +507,11 @@ chmod +x tools/build/build_native.sh
 
 ## 13. Динамика звезд репозитория
 
-<a href="https://www.star-history.com/?repos=joycecurcirt539-dot%2FMirrly-TG-Proxy&type=timeline&logscale=&releases=&legend=top-right">
+<a href="https://www.star-history.com/?repos=MirrlyDev%2FMirrly-TG-Proxy&type=timeline&logscale=&releases=&legend=top-right">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=joycecurcirt539-dot/Mirrly-TG-Proxy&type=timeline&theme=dark&logscale&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=joycecurcirt539-dot/Mirrly-TG-Proxy&type=timeline&logscale&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=joycecurcirt539-dot/Mirrly-TG-Proxy&type=timeline&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=MirrlyDev/Mirrly-TG-Proxy&type=timeline&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=MirrlyDev/Mirrly-TG-Proxy&type=timeline&logscale&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=MirrlyDev/Mirrly-TG-Proxy&type=timeline&logscale&legend=top-left" />
  </picture>
 </a>
 
@@ -528,6 +545,7 @@ chmod +x tools/build/build_native.sh
 | **`v2.1.2`** | Ремонт прокси и AmneziaWG | Экстренное восстановление прокси (отключение проблемного внешнего TLS по умолчанию, снятие MSS-клемпинга на loopback, прогрев пула Anycast CDN), 14 встроенных серверов AmneziaWG, настройки выживания службы в фоне, векторные иконки `MirrlyIcon` и аркада Cyber Snake. |
 | **`v2.1.3`** | Персонализация и диагностика | Выбор иконки приложения (8 пресетов и Android 13+ monochrome), детектор конфликта портов с определением приложения, чёрный AMOLED-фон по умолчанию с миграцией обоев, обновлённый онбординг защиты фона, глобальное отключение вибрации и надёжный запуск `SOCKS5` с быстрой плитки. |
 | **`v2.1.4`** | Рабочий VPN и Автопилот | 4-фазный сетевой Автопилот с отпечатком сети, калибровкой IPv4/IPv6, TLS/DPI, `DC1`–`DC5`, медиа и журналом решений; полностью рабочий WARP MASQUE VPN (`libmasquevpn.so`) со Smart DNS, игровым контуром, правилами DNS по сайтам/играм и пресетами Split Tunneling; выделение `mirrlyvpn`, совместимость прокси с внешним системным VPN, маршрутизация Flowseal по DC, Media Rescue, тепловой/токовый `QoS`, миграция дефолтов сети, восстановление воркеров, перенос `AiKeyManager` на `AndroidKeyStore` и исправления `#61`–`#64`. |
+| **`v2.1.5`** | 3 режима Автопилота, выживаемость и `MirrlyDev` | Режимы Автопилота (`OFF`, `FULL_AUTO`, `EMERGENCY_RESCUE`), обновлённый `libmirrlyengine.so` (4 ABI) с `SetAutoPilotMode`, `GetEngineSettingsSchemaJson`, `ApplyEngineSettingsJson` и `GetStatsJson`, исправленный fallback `setAutoPilotMode`, `ProcessExitTracker` для отслеживания причин завершения процесса, расширенные правила автозапуска OEM (`Samsung`, `Vivo`, `iQOO`, `Transsion`, `ColorOS`), корректная остановка при отзыве VPN-разрешения, панель экосистемы `MirrlyEcosystemSheet` с иконками приложений, обновлённый экран поддержки/доната, онбординг и перевод всех ссылок на организацию `MirrlyDev`. |
 
 ---
 

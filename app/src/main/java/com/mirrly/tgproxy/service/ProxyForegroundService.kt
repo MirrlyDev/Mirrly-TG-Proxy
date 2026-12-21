@@ -38,6 +38,32 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal enum class WakeLockAction {
+    NOOP,
+    ACQUIRE_INDEFINITE,
+    ACQUIRE_TIMED
+}
+
+internal object WakeLockTransitionPolicy {
+    fun resolveAction(
+        isHeld: Boolean,
+        isCurrentlyIndefinite: Boolean,
+        requestedTimeoutMs: Long
+    ): WakeLockAction {
+        val wantsIndefinite = requestedTimeoutMs <= 0L
+        return when {
+            wantsIndefinite -> {
+                if (isHeld && isCurrentlyIndefinite) WakeLockAction.NOOP
+                else WakeLockAction.ACQUIRE_INDEFINITE
+            }
+            else -> {
+                if (isHeld && isCurrentlyIndefinite) WakeLockAction.NOOP
+                else WakeLockAction.ACQUIRE_TIMED
+            }
+        }
+    }
+}
+
 class ProxyForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -53,6 +79,8 @@ class ProxyForegroundService : Service() {
     private var consecutiveLivenessFailures = 0
     private var networkObserver: NetworkChangeObserver? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile
+    private var isWakeLockIndefinite: Boolean = false
     private var thermalListener: Any? = null
     private var batteryReceiver: BroadcastReceiver? = null
 
@@ -391,7 +419,11 @@ class ProxyForegroundService : Service() {
         batteryGuardDismissedForThreshold = false
         ProxyResurrectionManager.cancelImmediateResurrection(this)
 
-        acquireWakeLock()
+        if (app.config.isCpuAntiFreezeEnabled) {
+            acquireWakeLock(timeoutMs = -1L)
+        } else {
+            acquireWakeLock(WAKELOCK_TIMEOUT_MS)
+        }
 
         val server = app.proxyServer
 
@@ -581,14 +613,18 @@ class ProxyForegroundService : Service() {
                 }
             }
             wakeLock?.let {
-                if (!it.isHeld) {
-                    if (timeoutMs > 0) {
-                        it.acquire(timeoutMs)
-                        AppLogger.d(TAG, "Transitional WakeLock acquired for ${timeoutMs}ms")
-                    } else {
+                when (WakeLockTransitionPolicy.resolveAction(it.isHeld, isWakeLockIndefinite, timeoutMs)) {
+                    WakeLockAction.ACQUIRE_INDEFINITE -> {
                         it.acquire()
+                        isWakeLockIndefinite = true
                         AppLogger.d(TAG, "Continuous Anti-Freeze WakeLock acquired (indefinite)")
                     }
+                    WakeLockAction.ACQUIRE_TIMED -> {
+                        it.acquire(timeoutMs)
+                        isWakeLockIndefinite = false
+                        AppLogger.d(TAG, "Transitional WakeLock acquired for ${timeoutMs}ms")
+                    }
+                    WakeLockAction.NOOP -> Unit
                 }
             }
         } catch (e: Exception) {
@@ -629,8 +665,10 @@ class ProxyForegroundService : Service() {
             }
         } catch (e: Exception) {
             AppLogger.w(TAG, "Failed to release WakeLock: ${e.message}")
+        } finally {
+            isWakeLockIndefinite = false
+            wakeLock = null
         }
-        wakeLock = null
     }
 
     private fun applyCpuAntiFreeze(enabled: Boolean) {
@@ -639,8 +677,9 @@ class ProxyForegroundService : Service() {
             acquireWakeLock(timeoutMs = -1L)
             AppLogger.i(TAG, "Anti-Freeze WakeLock enabled by user")
         } else {
-            startWakeLockRefresh()
-            AppLogger.i(TAG, "Anti-Freeze WakeLock disabled by user; reverting to transitional mode")
+            wakeLockJob?.cancel()
+            releaseWakeLock()
+            AppLogger.i(TAG, "Anti-Freeze WakeLock disabled by user; releasing continuous wake lock")
         }
     }
 

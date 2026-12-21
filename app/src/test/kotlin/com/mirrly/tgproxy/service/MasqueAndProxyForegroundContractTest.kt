@@ -75,4 +75,35 @@ class MasqueAndProxyForegroundContractTest {
         val restartBody = src.substring(restartIdx)
         assertTrue(restartBody.contains("!isRunning && _vpnState.value == VpnUiState.DISCONNECTED"))
     }
+
+    @Test
+    fun masqueVpnServiceDoesNotUseStartStickyAndClearsActiveFlagInOnDestroy() {
+        val src = locateFile("src/main/java/com/mirrly/tgproxy/service/masque/MasqueVpnService.kt")
+        assertTrue("MasqueVpnService must not return START_STICKY", !src.contains("return START_STICKY"))
+
+        val stopIdx = src.indexOf("private fun stopVpnInternal(")
+        val closeTunIdx = src.indexOf("private fun closeTunQuietly()", stopIdx)
+        assertTrue(stopIdx >= 0 && closeTunIdx > stopIdx)
+        val stopBody = src.substring(stopIdx, closeTunIdx)
+        val clearIdx = stopBody.indexOf("setVpnModeEnabled(false)")
+        val stopFgGuardIdx = stopBody.indexOf("if (!stoppingService)")
+        assertTrue("stopVpnInternal must always clear vpn_mode_enabled even when stoppingService=true", clearIdx in 0 until stopFgGuardIdx)
+
+        val restartInternalIdx = src.indexOf("private fun restartVpnInternal()")
+        val runStartIdx = src.indexOf("private suspend fun runStartSequence()", restartInternalIdx)
+        val restartInternalBody = src.substring(restartInternalIdx, runStartIdx)
+        assertTrue(restartInternalBody.contains("!isRunning && _vpnState.value == VpnUiState.DISCONNECTED"))
+    }
+
+    @Test
+    fun mirrlyVpnServiceSkipsResurrectionWhenPermissionRevokedOnDestroy() {
+        val src = locateFile("src/main/java/com/mirrly/tgproxy/service/MirrlyVpnService.kt")
+        val onDestroyIdx = src.indexOf("override fun onDestroy()")
+        val buildNotifIdx = src.indexOf("private fun buildVpnNotification(", onDestroyIdx)
+        assertTrue(onDestroyIdx >= 0 && buildNotifIdx > onDestroyIdx)
+        val onDestroyBody = src.substring(onDestroyIdx, buildNotifIdx)
+        assertTrue(onDestroyBody.contains("VpnService.prepare(this) != null"))
+        assertTrue(onDestroyBody.contains("setVpnModeEnabled(false)"))
+        assertTrue(onDestroyBody.contains("ProxyResurrectionManager.cancelIfNoActiveServices(this)"))
+    }
 }

@@ -4,7 +4,7 @@
 
 Контакт для срочных сообщений:
 - Email: rbmkagressive@gmail.com
-- Рекомендуемый способ (конфиденциально): используйте GitHub Security Advisories: https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/security/advisories
+- Рекомендуемый способ (конфиденциально): используйте GitHub Security Advisories: https://github.com/MirrlyDev/Mirrly-TG-Proxy/security/advisories
 
 Что указывать в сообщении
 - Краткое описание проблемы и её потенциального влияния.

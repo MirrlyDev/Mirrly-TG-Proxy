@@ -49,7 +49,7 @@ fun GithubStarDialog(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val githubUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy"
+    val githubUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy"
     var showConfirmDialog by remember { mutableStateOf(false) }
 
     if (showConfirmDialog) {

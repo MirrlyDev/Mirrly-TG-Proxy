@@ -190,7 +190,8 @@ data class ProxyConfig(
     var tlsRecordFragmentEnabled: Boolean = false,
     var tcpMssBytes: Int = 0,
     var dohMode: String = "auto",
-    var zombiePoolMaxAgeSecs: Int = 180
+    var zombiePoolMaxAgeSecs: Int = 180,
+    var autoPilotMode: Int = 1
 ) {
     var ipFamilyPreference: IpFamilyPreference
         get() = runCatching { IpFamilyPreference.valueOf(ipFamilyPreferenceName) }

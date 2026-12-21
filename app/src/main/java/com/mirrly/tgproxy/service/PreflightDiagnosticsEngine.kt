@@ -104,11 +104,13 @@ object PreflightDiagnosticsEngine {
         prefsManager.restoreUserPrimaryWorkerIfNeeded()
         val workerDomain = config.getEffectiveCfDomain()
 
-        // Фаза 0: Умный автопилот (если включён и запуск не в режиме аварийного деградированного старта)
-        if (prefsManager.isAutoPilotEnabled() && !isDegraded) {
+        val apMode = prefsManager.getAutoPilotMode()
+        com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(apMode)
+        // Фаза 0: Умный автопилот (если включён Full Auto и запуск не в режиме аварийного деградированного старта)
+        if (apMode == 1 && !isDegraded) {
             try {
                 com.mirrly.tgproxy.core.NativeProxy.setCfProxyCacheDir(context.cacheDir.absolutePath)
-                com.mirrly.tgproxy.core.NativeProxy.setAutoPilotEnabled(true)
+                com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(1)
                 val workerDomForProbe = if (config.isSocks5Mode) {
                     if (config.socks5UplinkMode == 1) "" else workerDomain
                 } else if (config.useWorkerMtproto && workerDomain.isNotBlank()) {

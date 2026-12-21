@@ -77,7 +77,7 @@ fun TermsScreen(
 
     fun openGitHubTerms() {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        pendingRedirectUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/blob/main/TERMS_OF_USE.md"
+        pendingRedirectUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/blob/main/TERMS_OF_USE.md"
     }
 
     fun copyTermsToClipboard() {

@@ -6,6 +6,8 @@ import com.mirrly.tgproxy.R
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import com.mirrly.tgproxy.core.AppLogger
 import com.mirrly.tgproxy.core.ProxyConfig
 import com.mirrly.tgproxy.core.ProxyMode
@@ -498,6 +500,9 @@ class PreferencesManager(private val context: Context) {
     /** Corrupted worker entries (e.g. pasted WireGuard configs) queued for one-time recovery sheet. */
     private val _pendingCorruptedWorkersFlow = MutableStateFlow<List<WorkerProfile>>(emptyList())
     val pendingCorruptedWorkersFlow: StateFlow<List<WorkerProfile>> = _pendingCorruptedWorkersFlow.asStateFlow()
+
+    private val _autoPilotModeFlow = MutableStateFlow(getAutoPilotMode())
+    val autoPilotModeFlow: StateFlow<Int> = _autoPilotModeFlow.asStateFlow()
 
     private val _autoPilotEnabledFlow = MutableStateFlow(isAutoPilotEnabled())
     val autoPilotEnabledFlow: StateFlow<Boolean> = _autoPilotEnabledFlow.asStateFlow()
@@ -1161,7 +1166,8 @@ class PreferencesManager(private val context: Context) {
             tlsRecordFragmentEnabled = tlsRecordFragmentEnabled,
             tcpMssBytes = tcpMssBytes,
             dohMode = dohMode,
-            zombiePoolMaxAgeSecs = zombiePoolMaxAgeSecs
+            zombiePoolMaxAgeSecs = zombiePoolMaxAgeSecs,
+            autoPilotMode = getAutoPilotMode()
         )
     }
 
@@ -2529,6 +2535,7 @@ class PreferencesManager(private val context: Context) {
         private const val KEY_NETWORK_DEFAULTS_BACKUP_V1 = "network_defaults_backup_v2"
         private const val KEY_NETWORK_DEFAULTS_USER_DECLINED_V1 = "network_defaults_user_declined_v1"
         private const val KEY_AUTO_PILOT_ENABLED_V1 = "auto_pilot_enabled_v1"
+        private const val KEY_AUTO_PILOT_MODE_V1 = "auto_pilot_mode_v1"
         private const val KEY_AUTO_PILOT_LOCATION_ASKED_V1 = "auto_pilot_location_asked_v1"
         private const val KEY_SOCKS5_UPLINK_FLOWSEAL_MIGRATED_V2 = "socks5_uplink_default_flowseal_migrated_v2"
         private const val KEY_SOCKET_BUFFER_AUTOTUNE_MIGRATED = "socket_buffer_autotune_migrated_v1"
@@ -3029,9 +3036,6 @@ class PreferencesManager(private val context: Context) {
         val worker = getActiveWorker(mode = mode, activeId = id)
         if (fromUserAction && mode == ProxyMode.SOCKS5 && worker.domain.isNotBlank()) {
             setSocks5UplinkMode(0)
-            try {
-                NotificationHelper.cancelSocks5FlowsealFallbackNotification(context)
-            } catch (_: Throwable) {}
         }
 
         try {
@@ -3490,10 +3494,32 @@ class PreferencesManager(private val context: Context) {
     // ──────────────────────────────────────────────────────────────────────────
     // VPN Mode & Split Tunnel Settings (Tasks N12, N19)
     // ──────────────────────────────────────────────────────────────────────────
+    fun getCurrentBootCount(): Int = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Settings.Global.getInt(
+                context.contentResolver,
+                Settings.Global.BOOT_COUNT,
+                -1
+            )
+        } else {
+            -1
+        }
+    } catch (_: Throwable) {
+        -1
+    }
+
     fun isVpnModeEnabled(): Boolean = prefs.getBoolean("vpn_mode_enabled", false)
 
+    fun getVpnActiveBootCount(): Int = prefs.getInt("vpn_mode_active_boot_count", -1)
+
     fun setVpnModeEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("vpn_mode_enabled", enabled).apply()
+        val editor = prefs.edit().putBoolean("vpn_mode_enabled", enabled)
+        if (enabled) {
+            editor.putInt("vpn_mode_active_boot_count", getCurrentBootCount())
+        } else {
+            editor.remove("vpn_mode_active_boot_count")
+        }
+        editor.commit()
     }
 
     fun isVpnSplitTunnelEnabled(): Boolean = prefs.getBoolean("vpn_split_tunnel_enabled", false)
@@ -3969,8 +3995,17 @@ class PreferencesManager(private val context: Context) {
     }
 
     fun isProxyActive(): Boolean = prefs.getBoolean("proxy_service_active", false)
+
+    fun getProxyActiveBootCount(): Int = prefs.getInt("proxy_service_active_boot_count", -1)
+
     fun setProxyActive(active: Boolean) {
-        prefs.edit().putBoolean("proxy_service_active", active).apply()
+        val editor = prefs.edit().putBoolean("proxy_service_active", active)
+        if (active) {
+            editor.putInt("proxy_service_active_boot_count", getCurrentBootCount())
+        } else {
+            editor.remove("proxy_service_active_boot_count")
+        }
+        editor.commit()
     }
 
     fun isForceMobileModeEnabled(): Boolean = prefs.getBoolean("force_mobile_mode_enabled", true)
@@ -3989,7 +4024,36 @@ class PreferencesManager(private val context: Context) {
     fun isNetworkDefaultsUserDeclined(): Boolean =
         prefs.getBoolean(KEY_NETWORK_DEFAULTS_USER_DECLINED_V1, false)
 
+    fun getAutoPilotMode(): Int {
+        if (prefs.contains(KEY_AUTO_PILOT_MODE_V1)) {
+            return prefs.getInt(KEY_AUTO_PILOT_MODE_V1, 1).coerceIn(0, 2)
+        }
+        return if (isAutoPilotEnabled()) 1 else 0
+    }
+
+    fun setAutoPilotMode(mode: Int) {
+        val clamped = mode.coerceIn(0, 2)
+        val fullAuto = clamped == 1
+        prefs.edit()
+            .putInt(KEY_AUTO_PILOT_MODE_V1, clamped)
+            .putBoolean(KEY_AUTO_PILOT_ENABLED_V1, fullAuto)
+            .apply()
+        _autoPilotModeFlow.value = clamped
+        _autoPilotEnabledFlow.value = fullAuto
+        try {
+            (context.applicationContext as? MirrlyApplication)?.config?.autoPilotMode = clamped
+        } catch (_: Throwable) {
+        }
+        com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(clamped)
+        if (!fullAuto) {
+            com.mirrly.tgproxy.core.NativeProxy.cancelAutoCalibration()
+        }
+    }
+
     fun isAutoPilotEnabled(): Boolean {
+        if (prefs.contains(KEY_AUTO_PILOT_MODE_V1)) {
+            return prefs.getInt(KEY_AUTO_PILOT_MODE_V1, 1) == 1
+        }
         if (prefs.contains(KEY_AUTO_PILOT_ENABLED_V1)) {
             return prefs.getBoolean(KEY_AUTO_PILOT_ENABLED_V1, true)
         }
@@ -3997,12 +4061,7 @@ class PreferencesManager(private val context: Context) {
     }
 
     fun setAutoPilotEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_AUTO_PILOT_ENABLED_V1, enabled).apply()
-        _autoPilotEnabledFlow.value = enabled
-        com.mirrly.tgproxy.core.NativeProxy.setAutoPilotEnabled(enabled)
-        if (!enabled) {
-            com.mirrly.tgproxy.core.NativeProxy.cancelAutoCalibration()
-        }
+        setAutoPilotMode(if (enabled) 1 else 0)
     }
 
     fun isAutoPilotLocationAsked(): Boolean =
@@ -4148,9 +4207,10 @@ class PreferencesManager(private val context: Context) {
         _isSocks5SafeMediaHandshakeEnabledFlow.value = snapshot.socks5SafeMediaHandshakeEnabled
         _isMediaCdnStripeEnabledFlow.value = snapshot.mediaCdnStripeEnabled
         _pendingNetworkDefaultsNoticeFlow.value = false
-        if (!prefs.contains(KEY_AUTO_PILOT_ENABLED_V1)) {
+        if (!prefs.contains(KEY_AUTO_PILOT_ENABLED_V1) && !prefs.contains(KEY_AUTO_PILOT_MODE_V1)) {
+            _autoPilotModeFlow.value = 0
             _autoPilotEnabledFlow.value = false
-            com.mirrly.tgproxy.core.NativeProxy.setAutoPilotEnabled(false)
+            com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(0)
         }
 
         try {

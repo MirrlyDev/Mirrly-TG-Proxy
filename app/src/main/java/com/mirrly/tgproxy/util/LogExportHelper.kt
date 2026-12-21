@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.core.content.FileProvider
 import com.mirrly.tgproxy.R
 import com.mirrly.tgproxy.core.LogEntry
+import com.mirrly.tgproxy.service.ProcessExitTracker
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
@@ -38,6 +39,13 @@ object LogExportHelper {
             .append(" (Android ").append(Build.VERSION.RELEASE)
             .append(", SDK ").append(Build.VERSION.SDK_INT).append(")\n")
         sb.append("Всего записей: ").append(entries.size).append("\n")
+        val recentExits = runCatching { ProcessExitTracker.getRecentExitsSnapshot(3) }.getOrDefault(emptyList())
+        if (recentExits.isNotEmpty()) {
+            sb.append("Предыдущие завершения процесса (OS):\n")
+            for (exit in recentExits) {
+                sb.append("  - ").append(ProcessExitTracker.formatExitLine(exit)).append("\n")
+            }
+        }
         sb.append("========================================\n\n")
 
         for (entry in entries) {
@@ -71,7 +79,15 @@ object LogExportHelper {
         sb.append("- **Устройство**: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
             .append(" (Android ").append(Build.VERSION.RELEASE)
             .append(", SDK ").append(Build.VERSION.SDK_INT).append(")\n")
-        sb.append("- **Всего записей**: ").append(entries.size).append("\n\n")
+        sb.append("- **Всего записей**: ").append(entries.size).append("\n")
+        val recentExits = runCatching { ProcessExitTracker.getRecentExitsSnapshot(3) }.getOrDefault(emptyList())
+        if (recentExits.isNotEmpty()) {
+            sb.append("- **Предыдущие завершения процесса (OS)**:\n")
+            for (exit in recentExits) {
+                sb.append("  - `").append(ProcessExitTracker.formatExitLine(exit)).append("`\n")
+            }
+        }
+        sb.append("\n")
         sb.append("```markdown\n")
 
         for (entry in entries) {

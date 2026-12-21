@@ -19,6 +19,9 @@
 package com.mirrly.tgproxy.ui
 import com.mirrly.tgproxy.ui.icon.MirrlyIcon
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -43,6 +46,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +68,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -85,8 +90,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -109,6 +119,7 @@ import com.mirrly.tgproxy.ui.theme.TextWhite
 import com.mirrly.tgproxy.ui.theme.adaptiveContainerWidth
 import com.mirrly.tgproxy.ui.theme.frostedVignetteCard
 import com.mirrly.tgproxy.ui.theme.springPress
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -149,6 +160,39 @@ enum class DonationMethod(
 }
 
 /**
+ * Supported cryptocurrency donation networks (USDT).
+ */
+enum class CryptoDonationNetwork(
+    val id: String,
+    val chipLabel: String,
+    val networkName: String,
+    val address: String,
+    val accentColor: Color
+) {
+    TON(
+        id = "ton",
+        chipLabel = "TON",
+        networkName = "TON",
+        address = "UQB7l819Ov3h35PGVn2O35xiDZhMSenXbTVyDFYmA22OOOiN",
+        accentColor = Color(0xFF0098EA)
+    ),
+    TRC20(
+        id = "trc20",
+        chipLabel = "TRC20",
+        networkName = "TRON (TRC20)",
+        address = "TJM5rwzE3YDn6txr9mA85BkVpoaQ1gNHdX",
+        accentColor = Color(0xFFEF4444)
+    ),
+    ERC20(
+        id = "erc20",
+        chipLabel = "ERC20",
+        networkName = "Ethereum (ERC20)",
+        address = "0x8b84c9364e9098EB001815ad6ccDcf0Ac336c2D6",
+        accentColor = Color(0xFF818CF8)
+    )
+}
+
+/**
  * Modern donation selection modal with expandable bouncy cards and in-place redirect warning.
  */
 @Composable
@@ -167,7 +211,32 @@ fun DonationDialog(
     }
 
     var selectedMethod by remember { mutableStateOf<DonationMethod?>(null) }
+    var cryptoSelected by remember { mutableStateOf(false) }
+    var selectedCryptoNetwork by remember { mutableStateOf(CryptoDonationNetwork.TON) }
+    var copiedNetworkId by remember { mutableStateOf<String?>(null) }
     var showWarningSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copiedNetworkId) {
+        if (copiedNetworkId != null) {
+            delay(1800)
+            copiedNetworkId = null
+        }
+    }
+
+    fun copyCryptoAddress(network: CryptoDonationNetwork) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Mirrly USDT ${network.chipLabel}", network.address))
+            copiedNetworkId = network.id
+            Toast.makeText(
+                context,
+                "${context.getString(R.string.donate_crypto_copied_short)} (${network.chipLabel})",
+                Toast.LENGTH_SHORT
+            ).show()
+        } catch (_: Exception) {
+        }
+    }
 
     fun openExternalUrl(url: String) {
         try {
@@ -303,10 +372,12 @@ fun DonationDialog(
                             isSelected = isSelected,
                             onToggle = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                cryptoSelected = false
                                 selectedMethod = if (isSelected) null else method
                             },
                             onOpenLink = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                cryptoSelected = false
                                 selectedMethod = method
                                 if (app.prefsManager.isSkipDonateWarning()) {
                                     openExternalUrl(method.url)
@@ -316,13 +387,37 @@ fun DonationDialog(
                             }
                         )
                     }
+
+                    CryptoDonationCard(
+                        isSelected = cryptoSelected,
+                        activeNetwork = selectedCryptoNetwork,
+                        copiedNetworkId = copiedNetworkId,
+                        onToggle = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectedMethod = null
+                            cryptoSelected = !cryptoSelected
+                        },
+                        onSelectNetwork = { net ->
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectedCryptoNetwork = net
+                            copiedNetworkId = null
+                        },
+                        onCopyAddress = { net ->
+                            copyCryptoAddress(net)
+                        }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Primary Proceed Button
+                // Primary Proceed / Copy Button
+                val activeAccent = if (cryptoSelected) selectedCryptoNetwork.accentColor else ActiveGreenLed
                 Button(
                     onClick = {
+                        if (cryptoSelected) {
+                            copyCryptoAddress(selectedCryptoNetwork)
+                            return@Button
+                        }
                         val method = selectedMethod ?: return@Button
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (app.prefsManager.isSkipDonateWarning()) {
@@ -331,11 +426,11 @@ fun DonationDialog(
                             showWarningSheet = true
                         }
                     },
-                    enabled = selectedMethod != null,
+                    enabled = selectedMethod != null || cryptoSelected,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ActiveGreenLed,
-                        contentColor = Color.Black,
+                        containerColor = activeAccent,
+                        contentColor = if (cryptoSelected && selectedCryptoNetwork != CryptoDonationNetwork.TON) Color.White else Color.Black,
                         disabledContainerColor = Color.White.copy(alpha = 0.08f),
                         disabledContentColor = TextMuted
                     ),
@@ -345,10 +440,13 @@ fun DonationDialog(
                         .springPress()
                 ) {
                     Text(
-                        text = if (selectedMethod != null) {
-                            stringResource(R.string.donate_action_proceed)
-                        } else {
-                            stringResource(R.string.donate_action_select_prompt)
+                        text = when {
+                            cryptoSelected -> stringResource(
+                                R.string.donate_crypto_copy_action,
+                                selectedCryptoNetwork.chipLabel
+                            )
+                            selectedMethod != null -> stringResource(R.string.donate_action_proceed)
+                            else -> stringResource(R.string.donate_action_select_prompt)
                         },
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold
@@ -601,6 +699,349 @@ private fun DonationMethodCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Expandable cryptocurrency (USDT) card following MirrlyUI Outline-Only and Zero-Popup rules.
+ */
+@Composable
+private fun CryptoDonationCard(
+    isSelected: Boolean,
+    activeNetwork: CryptoDonationNetwork,
+    copiedNetworkId: String?,
+    onToggle: () -> Unit,
+    onSelectNetwork: (CryptoDonationNetwork) -> Unit,
+    onCopyAddress: (CryptoDonationNetwork) -> Unit
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val bounceScale = remember { Animatable(1f) }
+    val bounceOffsetY = remember { Animatable(0f) }
+
+    LaunchedEffect(isSelected) {
+        if (isSelected) {
+            bounceScale.snapTo(0.96f)
+            bounceOffsetY.snapTo(5f)
+            coroutineScope.launch {
+                bounceOffsetY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.52f, stiffness = 380f)
+                )
+            }
+            bounceScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.52f, stiffness = 380f)
+            )
+        } else {
+            bounceOffsetY.snapTo(0f)
+            bounceScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isSelected) 90f else 0f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f),
+        label = "cryptoChevronRotation"
+    )
+
+    val accent = activeNetwork.accentColor
+    val isCopied = copiedNetworkId == activeNetwork.id
+
+    val cardBorder = if (isSelected) {
+        BorderStroke(1.2.dp, accent.copy(alpha = 0.85f))
+    } else {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
+    }
+
+    val cardBg = if (isSelected) {
+        accent.copy(alpha = 0.08f)
+    } else {
+        AmoledSurface.copy(alpha = 0.70f)
+    }
+
+    Surface(
+        onClick = onToggle,
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = cardBorder,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = bounceScale.value
+                scaleY = bounceScale.value
+                translationY = bounceOffsetY.value
+            }
+            .animateContentSize(
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f)
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    CryptoMethodAnimatedIcon(
+                        isSelected = isSelected,
+                        accentColor = accent,
+                        modifier = Modifier.size(40.dp)
+                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.donate_method_crypto_title),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSelected) accent else TextWhite
+                        )
+                        Text(
+                            text = "TON · TRC20 · ERC20",
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = TextMuted
+                        )
+                    }
+                }
+
+                MirrlyIcon(
+                    id = R.drawable.ic_chevron_right,
+                    contentDescription = null,
+                    tint = if (isSelected) accent else TextMuted,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = fadeIn(tween(180)) + expandVertically(
+                    spring(dampingRatio = 0.68f, stiffness = 400f)
+                ),
+                exit = fadeOut(tween(140)) + shrinkVertically(
+                    spring(dampingRatio = 0.8f, stiffness = 450f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    HorizontalDivider(
+                        color = accent.copy(alpha = 0.24f),
+                        thickness = 1.dp
+                    )
+
+                    Text(
+                        text = stringResource(R.string.donate_method_crypto_desc),
+                        fontSize = 12.5.sp,
+                        color = TextWhite.copy(alpha = 0.88f),
+                        lineHeight = 17.5.sp
+                    )
+
+                    // Network selector pills
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        CryptoDonationNetwork.values().forEach { net ->
+                            val netActive = net == activeNetwork
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(
+                                        width = if (netActive) 1.3.dp else 1.dp,
+                                        color = if (netActive) net.accentColor else Color.White.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .background(
+                                        if (netActive) net.accentColor.copy(alpha = 0.16f) else Color.Transparent
+                                    )
+                                    .springPress(onClick = { onSelectNetwork(net) })
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(net.accentColor)
+                                    )
+                                    Text(
+                                        text = net.chipLabel,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (netActive) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (netActive) TextWhite else TextWhite.copy(alpha = 0.72f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Clickable monospace wallet address box
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                            .background(Color.Black.copy(alpha = 0.40f))
+                            .springPress(onClick = { onCopyAddress(activeNetwork) })
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "USDT · ${activeNetwork.networkName}",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    MirrlyIcon(
+                                        id = if (isCopied) R.drawable.ic_check else R.drawable.ic_copy,
+                                        contentDescription = null,
+                                        tint = if (isCopied) ActiveGreenLed else accent,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (isCopied) R.string.donate_crypto_copied_short
+                                            else R.string.donate_crypto_copy_short
+                                        ),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isCopied) ActiveGreenLed else accent
+                                    )
+                                }
+                            }
+                            Text(
+                                text = activeNetwork.address,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = TextWhite.copy(alpha = 0.92f),
+                                lineHeight = 15.5.sp
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.donate_crypto_network_hint),
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Procedural Outline-Only (1.5dp) geometric diamond emblem for crypto donation card.
+ * Zero allocations inside DrawScope.
+ */
+@Composable
+private fun CryptoMethodAnimatedIcon(
+    isSelected: Boolean,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 360f),
+        label = "cryptoIconScale"
+    )
+    val iconRot by animateFloatAsState(
+        targetValue = if (isSelected) 0f else -8f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
+        label = "cryptoIconRot"
+    )
+    val pulsePhase = if (isSelected) {
+        val transition = rememberInfiniteTransition(label = "cryptoPulse")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6000, easing = LinearEasing)
+            ),
+            label = "cryptoOrbit"
+        )
+    } else null
+
+    val diamondPath = remember { Path() }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            }
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.2.dp, accentColor.copy(alpha = if (isSelected) 0.85f else 0.38f), RoundedCornerShape(12.dp))
+            .background(accentColor.copy(alpha = if (isSelected) 0.16f else 0.08f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    rotationZ = iconRot + (pulsePhase?.value?.let { kotlin.math.sin(Math.toRadians(it.toDouble())).toFloat() * 4f } ?: 0f)
+                }
+        ) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.5f
+            val strokePx = 1.6.dp.toPx()
+
+            diamondPath.reset()
+            diamondPath.moveTo(cx, h * 0.10f)
+            diamondPath.lineTo(w * 0.86f, cy)
+            diamondPath.lineTo(cx, h * 0.90f)
+            diamondPath.lineTo(w * 0.14f, cy)
+            diamondPath.close()
+
+            drawPath(
+                path = diamondPath,
+                color = accentColor,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            drawLine(
+                color = accentColor.copy(alpha = 0.78f),
+                start = Offset(w * 0.18f, cy),
+                end = Offset(w * 0.82f, cy),
+                strokeWidth = strokePx * 0.8f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = accentColor,
+                radius = strokePx * 1.15f,
+                center = Offset(cx, cy)
+            )
         }
     }
 }

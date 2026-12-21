@@ -424,6 +424,7 @@ class LocalProxyServer(val config: ProxyConfig = ProxyConfig()) {
         NativeProxy.setTcpMss(config.tcpMssBytes)
         NativeProxy.setDohMode(config.dohMode)
         NativeProxy.setZombiePoolMaxAgeSecs(config.zombiePoolMaxAgeSecs)
+        NativeProxy.setAutoPilotMode(config.autoPilotMode)
         NativeProxy.setBatteryQoSLevel(qosEngine.currentThrottleLevel)
 
         if (isVpnServer) {

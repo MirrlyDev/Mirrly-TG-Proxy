@@ -17,21 +17,11 @@ object Socks5UplinkPolicy {
     )
 
     /**
-     * Notification variant to post after starting SOCKS5 from the Quick Settings tile.
-     */
-    enum class QuickTileNotice {
-        NONE,
-        NO_AUTH_NO_WORKERS,
-        NO_WORKER_FALLBACK
-    }
-
-    /**
      * Decision for starting the proxy from the Android Quick Settings tile.
      */
     data class QuickTileStartDecision(
         val targetUplinkMode: Int,
-        val shouldPersistUplinkMode: Boolean,
-        val notice: QuickTileNotice
+        val shouldPersistUplinkMode: Boolean
     )
 
     /**
@@ -75,16 +65,12 @@ object Socks5UplinkPolicy {
     /**
      * Resolves how the Android Quick Settings tile should start the proxy in SOCKS5 mode.
      * Never blocks startup with a missing-worker error:
-     * - If neither Cloudflare authorization nor any valid worker exists, ensures Flowseal CDN (1)
-     *   and emits [QuickTileNotice.NO_AUTH_NO_WORKERS].
-     * - Fallback: if Cloudflare is authorized without workers while Worker mode (0) is active,
-     *   switches to Flowseal CDN (1) and emits [QuickTileNotice.NO_WORKER_FALLBACK].
+     * if no valid worker exists, ensures Flowseal CDN (1) is used silently.
      */
     fun resolveQuickTileStart(
         isSocks5Mode: Boolean,
         configUplinkMode: Int,
         persistedUplinkMode: Int,
-        isCloudflareAuthorized: Boolean,
         hasUsableWorker: Boolean
     ): QuickTileStartDecision {
         val normalizedPersisted = if (
@@ -99,30 +85,21 @@ object Socks5UplinkPolicy {
         if (!isSocks5Mode) {
             return QuickTileStartDecision(
                 targetUplinkMode = normalizedPersisted,
-                shouldPersistUplinkMode = normalizedPersisted != configUplinkMode || normalizedPersisted != persistedUplinkMode,
-                notice = QuickTileNotice.NONE
+                shouldPersistUplinkMode = normalizedPersisted != configUplinkMode || normalizedPersisted != persistedUplinkMode
             )
         }
 
         if (!hasUsableWorker) {
-            val notice = when {
-                !isCloudflareAuthorized -> QuickTileNotice.NO_AUTH_NO_WORKERS
-                configUplinkMode != ProxyConfig.SOCKS5_UPLINK_FLOWSEAL ||
-                    normalizedPersisted != ProxyConfig.SOCKS5_UPLINK_FLOWSEAL -> QuickTileNotice.NO_WORKER_FALLBACK
-                else -> QuickTileNotice.NONE
-            }
             return QuickTileStartDecision(
                 targetUplinkMode = ProxyConfig.SOCKS5_UPLINK_FLOWSEAL,
                 shouldPersistUplinkMode = configUplinkMode != ProxyConfig.SOCKS5_UPLINK_FLOWSEAL ||
-                    persistedUplinkMode != ProxyConfig.SOCKS5_UPLINK_FLOWSEAL,
-                notice = notice
+                    persistedUplinkMode != ProxyConfig.SOCKS5_UPLINK_FLOWSEAL
             )
         }
 
         return QuickTileStartDecision(
             targetUplinkMode = normalizedPersisted,
-            shouldPersistUplinkMode = normalizedPersisted != configUplinkMode || normalizedPersisted != persistedUplinkMode,
-            notice = QuickTileNotice.NONE
+            shouldPersistUplinkMode = normalizedPersisted != configUplinkMode || normalizedPersisted != persistedUplinkMode
         )
     }
 }

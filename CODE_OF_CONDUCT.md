@@ -7,7 +7,7 @@
 Контакт для жалоб и инцидентов / Report Contact
 - Для жалоб и сообщений о нарушениях напишите на: rbmkagressive@gmail.com
 - Мы постараемся ответить в течение 7 дней.
-- Для вопросов, связанных с безопасностью, используйте .github/SECURITY.md или GitHub Security Advisories: https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/security/advisories
+- Для вопросов, связанных с безопасностью, используйте .github/SECURITY.md или GitHub Security Advisories: https://github.com/MirrlyDev/Mirrly-TG-Proxy/security/advisories
 
 ---
 
@@ -51,7 +51,7 @@ This project follows the Contributor Covenant v2.1. We aim to provide a welcomin
 Report Contact
 - To report incidents or violations, please contact: rbmkagressive@gmail.com
 - We aim to respond within 7 days.
-- For security-related reports, see .github/SECURITY.md or use GitHub Security Advisories: https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/security/advisories
+- For security-related reports, see .github/SECURITY.md or use GitHub Security Advisories: https://github.com/MirrlyDev/Mirrly-TG-Proxy/security/advisories
 
 Standards
 Unacceptable behavior includes (but is not limited to):

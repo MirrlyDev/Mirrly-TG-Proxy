@@ -47,11 +47,26 @@
     <string name="onboarding_bg_oem_title">شروع خودکار و اجرای پس‌زمینه</string>
     <string name="onboarding_bg_oem_btn">باز کردن تنظیمات اجرا</string>
     <string name="onboarding_bg_oem_btn_reopen">باز کردن مجدد</string>
-    <string name="onboarding_bg_oem_steps_honor">۱. دکمه باز کردن تنظیمات اجرا را بزنید.\n۲. برنامه Mirrly TG Proxy را پیدا کرده و مدیریت آن را روی حالت دستی بگذارید.\n۳. هر سه گزینه شروع خودکار، اجرای غیرمستقیم و اجرا در پس‌زمینه را روشن کرده و تأیید کنید.</string>
-    <string name="onboarding_bg_oem_steps_xiaomi">۱. دکمه باز کردن تنظیمات اجرا را بزنید.\n۲. شروع خودکار را برای Mirrly TG Proxy فعال کنید.\n۳. در بخش صرفه‌جویی باتری، گزینه بدون محدودیت را انتخاب کنید.</string>
-    <string name="onboarding_bg_oem_steps_oppo">۱. دکمه باز کردن تنظیمات اجرا را بزنید.\n۲. شروع خودکار و اجرای نامحدود در پس‌زمینه را مجاز کنید.</string>
-    <string name="onboarding_bg_oem_steps_vivo">۱. دکمه باز کردن تنظیمات اجرا را بزنید.\n۲. اجرای پس‌زمینه و مصرف انرژی بالا در پس‌زمینه را مجاز کنید.</string>
+    <string name="onboarding_bg_oem_steps_honor">۱. روی «باز کردن تنظیمات اجرا» بزنید.\n۲. برنامه Mirrly TG Proxy را پیدا کرده و مدیریت را روی حالت دستی بگذارید.\n۳. گزینه‌های شروع خودکار، اجرای غیرمستقیم و اجرا در پس‌زمینه را روشن کرده و تأیید کنید.\n۴. در برنامه‌های اخیر کارت برنامه را به پایین بکشید تا قفل شود.</string>
+    <string name="onboarding_bg_oem_steps_xiaomi">۱. روی «شروع خودکار» بزنید و شروع خودکار در پس‌زمینه را برای Mirrly TG Proxy فعال کنید.\n۲. روی «مصرف پس‌زمینه» بزنید و «بدون محدودیت» را انتخاب کنید.\n۳. در برنامه‌های اخیر کارت برنامه را نگه دارید و آیکون قفل را بزنید.</string>
+    <string name="onboarding_bg_oem_steps_oppo">۱. روی «شروع خودکار» بزنید و شروع خودکار را برای Mirrly TG Proxy فعال کنید.\n۲. روی «مصرف پس‌زمینه» بزنید و فعالیت پس‌زمینه را مجاز کنید.\n۳. در برنامه‌های اخیر منوی کارت برنامه را باز کرده و قفل را انتخاب کنید.</string>
+    <string name="onboarding_bg_oem_steps_vivo">۱. روی «شروع خودکار» بزنید و اجرای پس‌زمینه را برای Mirrly TG Proxy فعال کنید.\n۲. روی «مصرف پس‌زمینه» بزنید و «مصرف انرژی بالا در پس‌زمینه» را مجاز کنید (یا در اطلاعات برنامه، باتری را روی «بدون محدودیت» بگذارید).\n۳. در برنامه‌های اخیر، آیکون قفل بالایی کارت Mirrly TG Proxy را بزنید (نه پنجره کوچک).</string>
+    <string name="onboarding_bg_oem_steps_samsung">۱. روی «تنظیمات باتری» بزنید و در Device care -&gt; Battery -&gt; Background usage limits برنامه Mirrly TG Proxy را به Never sleeping apps اضافه کنید.\n۲. در اطلاعات برنامه -&gt; باتری، گزینه Unrestricted را انتخاب کنید.</string>
+    <string name="onboarding_bg_oem_steps_transsion">۱. روی «شروع خودکار» بزنید و شروع خودکار را برای Mirrly TG Proxy فعال کنید.\n۲. روی «مصرف پس‌زمینه» بزنید و فعالیت پس‌زمینه بدون محدودیت را مجاز کنید.\n۳. کارت برنامه را در برنامه‌های اخیر قفل کنید.</string>
     <string name="onboarding_bg_oem_steps_generic">برای این سیستم‌عامل منوی جداگانه‌ای لازم نیست. می‌توانید مستقیم ادامه دهید.</string>
+    <string name="onboarding_bg_unused_app_pause_hint">در اطلاعات برنامه، گزینه «توقف فعالیت برنامه در صورت عدم استفاده» را نیز غیرفعال کنید.</string>
+    <string name="onboarding_bg_device_detected">دستگاه: %1$s</string>
+    <string name="onboarding_bg_desc_aggressive">رابط کاربری %1$s برنامه‌های پس‌زمینه را پس از ۳ تا ۵ دقیقه منجمد می‌کند. موارد زیر را فعال کنید تا پروکسی قطع نشود.</string>
+    <string name="onboarding_bg_desc_moderate">رابط کاربری %1$s ممکن است اجرای پس‌زمینه را محدود کند. برای پایداری اتصال موارد زیر را فعال کنید.</string>
+    <string name="onboarding_bg_desc_standard">در این سیستم، غیرفعال‌سازی بهینه‌سازی باتری اندروید کافی است.</string>
+    <string name="onboarding_bg_oem_title_for_firmware">تنظیمات برای %1$s</string>
+    <string name="onboarding_bg_oem_btn_autostart">شروع خودکار</string>
+    <string name="onboarding_bg_oem_btn_bg_power">مصرف پس‌زمینه</string>
+    <string name="onboarding_bg_oem_btn_battery_settings">تنظیمات باتری</string>
+    <string name="onboarding_bg_oem_btn_app_info">اطلاعات برنامه</string>
+    <string name="onboarding_bg_apply_recommended_btn">فعال‌سازی گزینه‌های پیشنهادی برای %1$s</string>
+    <string name="onboarding_bg_recommended_for_firmware">مورد نیاز برای %1$s</string>
+    <string name="onboarding_bg_oem_confirm_title_for_firmware">تنظیمات %1$s فعال شد</string>
     <string name="onboarding_bg_oem_confirm_title">حالت دستی و اجرای پس‌زمینه فعال شد</string>
     <string name="onboarding_bg_oem_confirm_hint">ابتدا تنظیمات اجرا را باز کرده و کلیدها را فعال کنید</string>
     <string name="onboarding_bg_status_required">الزامی</string>
@@ -382,14 +397,15 @@
     <!-- System Startup Manager (OEM Startup & Unrestricted) -->
     <string name="settings_oem_autostart_title">مدیریت شروع به کار سیستم</string>
     <string name="settings_oem_autostart_desc">میانبر مستقیم به مدیریت راه‌اندازی خودکار سیستم برای حذف محدودیت‌های پس‌زمینه.</string>
-    <string name="settings_oem_autostart_firmware">برای MagicOS، EMUI، HyperOS، ColorOS، OriginOS.</string>
-    <string name="settings_oem_autostart_btn">پیکربندی</string>
+    <string name="settings_oem_autostart_firmware">برای MagicOS، EMUI، HyperOS، ColorOS، Funtouch OS / OriginOS (Vivo)، One UI (Samsung)، HiOS (Tecno).</string>
+    <string name="settings_oem_autostart_btn">شروع خودکار</string>
+    <string name="settings_oem_bg_power_btn">مصرف پس‌زمینه</string>
     <string name="settings_oem_battery_unrestricted_btn">بدون محدودیت</string>
 
     <!-- CPU Anti-Freeze Protection -->
     <string name="settings_cpu_antifreeze_title">محافظت ضد انجماد پردازنده</string>
     <string name="settings_cpu_antifreeze_desc">جلوگیری از به خواب عمیق رفتن پردازنده هنگام خاموش بودن صفحه برای حفظ سوکت‌های محلی پروکسی.</string>
-    <string name="settings_cpu_antifreeze_firmware">برای MagicOS، EMUI، HyperOS، OriginOS. برای اندروید خام و پیکسل نیاز نیست.</string>
+    <string name="settings_cpu_antifreeze_firmware">برای MagicOS، EMUI، HyperOS، Funtouch OS / OriginOS، HiOS. برای اندروید خام و پیکسل نیاز نیست.</string>
 
     <!-- Background Traffic Pulse -->
     <string name="settings_traffic_pulse_title">پالس ترافیک پس‌زمینه</string>
@@ -579,6 +595,32 @@
     <string name="donate_warning_title">انتقال به سرویس پرداخت</string>
     <string name="donate_warning_desc">شما در حال انتقال به درگاه پرداخت خارجی هستید. برای تکمیل تراکنش مرورگر باز خواهد شد.</string>
     <string name="donate_warning_do_not_ask_again">دیگر سوال نشود</string>
+    <string name="donate_method_crypto_title">رمزارز (USDT)</string>
+    <string name="donate_method_crypto_desc">انتقال مستقیم USDT از طریق شبکه‌های TON، TRON (TRC20) یا Ethereum (ERC20).</string>
+    <string name="donate_crypto_network_hint">لطفاً فقط USDT را در شبکه انتخاب‌شده ارسال کنید.</string>
+    <string name="donate_crypto_copy_action">کپی آدرس USDT (%1$s)</string>
+    <string name="donate_crypto_copied_short">کپی شد</string>
+    <string name="donate_crypto_copy_short">کپی</string>
+    <string name="home_apps_capsule">برنامه‌ها · PC</string>
+    <string name="ecosystem_title">برنامه‌های MirrlyDev</string>
+    <string name="ecosystem_subtitle">ابزارهای ویندوز و اندروید بر پایه یک هسته شبکه</string>
+    <string name="ecosystem_filter_all">همه</string>
+    <string name="ecosystem_filter_pc">ویندوز</string>
+    <string name="ecosystem_filter_android">اندروید</string>
+    <string name="ecosystem_section_pc">برای ویندوز (PC)</string>
+    <string name="ecosystem_section_android">برای اندروید</string>
+    <string name="ecosystem_section_tools">ابزارها و هسته</string>
+    <string name="ecosystem_badge_pc_hit">محبوب PC</string>
+    <string name="ecosystem_action_open">باز کردن</string>
+    <string name="ecosystem_action_send_pc">ارسال به PC</string>
+    <string name="ecosystem_portal_btn">پورتال MirrlyDev</string>
+    <string name="ecosystem_share_chooser">ارسال لینک به رایانه</string>
+    <string name="ecosystem_desc_zapret">رابط کاربری ویندوز برای عبور از محدودیت‌های YouTube، Discord و Telegram (winws2).</string>
+    <string name="ecosystem_desc_proxy">پروکسی دسکتاپ تلگرام (MTProto، SOCKS5) و WARP MASQUE VPN برای ویندوز.</string>
+    <string name="ecosystem_desc_mirrlygram">کلاینت متن‌باز تلگرام با هسته داخلی mirrlyengine و یادداشت آفلاین.</string>
+    <string name="ecosystem_desc_mirrly">انتقال تصویر و صدای اندروید به رایانه با USB و Wi-Fi QR تا ۱۲۰ فریم بر ثانیه.</string>
+    <string name="ecosystem_desc_bench">ابزار تست سرعت، تأخیر p95/p99، مصرف CPU و باتری موتورهای پروکسی.</string>
+    <string name="ecosystem_desc_engine">هسته پروکسی چندسکویی Rust (Tokio، rustls، h2) برای پنج سیستم‌عامل.</string>
     <string name="github_star_dialog_title">امتیاز به پروژه در گیت‌هاب</string>
     <string name="github_star_dialog_desc">اگر Mirrly TG Proxy برای شما مفید بوده است، با دادن ستاره در ریپازیتوری گیت‌هاب از پروژه حمایت کنید!</string>
     <string name="value_star_banner_title">میرلی به مدت ۱ ساعت از تلگرام شما محافظت کرد!</string>
@@ -2049,7 +2091,7 @@
 
     <!-- Share App Strings -->
     <string name="share_app_text">برنامه Mirrly TG Proxy برای اندروید را امتحان کنید — گیت‌وی پرسرعت مسیریابی تلگرام با موتور بومی Rust بدون فیلتر و بدون VPN سیستمی:
-https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases</string>
+https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases</string>
     <string name="share_app_chooser_title">Share Mirrly TG پروکسی with friends</string>
 
     <!-- Telegram Channel Screen & Button Strings -->
@@ -2281,10 +2323,6 @@ https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases</string>
     <string name="settings_tls_padding_title">رندوم‌سازی پر کردن رکوردهای TLS</string>
     <string name="settings_tls_padding_desc">پر کردن و تقسیم تصادفی رکوردهای TLS برای پنهان کردن اندازه بسته‌های دست‌دهی MTProto از تحلیل آماری فیلترینگ DPI.</string>
     <string name="socks5_no_worker_error">هیچ ورکری انتخاب نشده است. لطفاً وارد شوید.</string>
-    <string name="notif_socks5_tile_flowseal_no_auth_title">SOCKS5 با شبکه Flowseal CDN فعال شد</string>
-    <string name="notif_socks5_tile_flowseal_no_auth_body">حساب کلودفلر متصل نیست و ورکر شخصی وجود ندارد. آپلینک Anycast CDN Flowseal به‌طور پیش‌فرض فعال شد.</string>
-    <string name="notif_socks5_tile_flowseal_no_worker_title">آپلینک به Flowseal CDN تغییر یافت</string>
-    <string name="notif_socks5_tile_flowseal_no_worker_body">ورکر شخصی انتخاب نشده است. SOCKS5 از طریق Anycast CDN Flowseal راه‌اندازی شد.</string>
 
     <!-- Info & Connect Footnotes -->
     <string name="tg_connect_footnote_title">کدام پروتکل را انتخاب کنیم؟</string>
@@ -3352,10 +3390,10 @@ https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases</string>
     <string name="settings_inline_doze">معافیت از محدودیت باتری اندروید برای زنده ماندن سوکت‌ها در خواب عمیق.</string>
     <string name="settings_inline_battery_guard">توقف خودکار سرویس در صورت افت شارژ زیر حد تعیین‌شده یا فعال شدن ذخیره باتری.</string>
     <string name="settings_inline_power_saver">خاموش کردن ذرات زنده و انیمیشن‌های رابط کاربری برای صرفه‌جویی در باتری.</string>
-    <string name="settings_inline_watchdog">راه‌اندازی مجدد سرویس متوقف‌شده از طریق آلارم سیستمی در اندروید ۱۴ و ۱۵.</string>
+    <string name="settings_inline_watchdog">سرویس متوقف‌شده را در اندروید ۱۴ و ۱۵ با آلارم سیستمی راه‌اندازی مجدد می‌کند و آیکون زنگ ساعت را در نوار وضعیت نمایش می‌دهد. مستقل از خلبان خودکار قابل غیرفعال‌سازی است.</string>
     <string name="settings_inline_cpu_antifreeze">نگه‌داشتن قفل بیداری سبک تا رام‌های سخت‌گیر هنگام خاموشی صفحه سوکت‌ها را منجمد نکنند.</string>
     <string name="settings_inline_traffic_pulse">ارسال یک پینگ سبک هر ۷۵ ثانیه در زمان بیکاری برای جلوگیری از قطع شدن NAT اپراتور.</string>
-    <string name="settings_inline_oem_autostart">دسترسی مستقیم به تنظیمات شروع خودکار و باتری در گوشی‌های Honor، Xiaomi، Huawei و Oppo.</string>
+    <string name="settings_inline_oem_autostart">دسترسی مستقیم به تنظیمات شروع خودکار و مصرف پس‌زمینه در Vivo، Xiaomi، Honor، Oppo، Samsung و Tecno.</string>
     <string name="settings_inline_language">زبان رابط کاربری و توضیحات برنامه.</string>
     <string name="settings_inline_guides">مشاهده مجدد راهنماهای اولیه پروکسی، VPN سیستمی و دستیار هوش مصنوعی.</string>
     <string name="settings_inline_diagnostic_report">ایجاد گزارش فنی بی‌نام همراه با لاگ‌ها و وضعیت شبکه برای عیب‌یابی.</string>
@@ -3609,4 +3647,15 @@ https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases</string>
     <string name="autopilot_reason_high_drain">مصرف بالای باتری</string>
     <string name="autopilot_reason_drain_severe">مصرف بسیار زیاد باتری</string>
     <string name="autopilot_dec_adaptive_qos_engaged">QoS حرارتی فعال شد · %1$s</string>
+    <string name="autopilot_mode_label">حالت عملکرد</string>
+    <string name="autopilot_mode_off">خاموش</string>
+    <string name="autopilot_mode_full">خودکار</string>
+    <string name="autopilot_mode_rescue">نجات</string>
+    <string name="autopilot_mode_rescue_desc">تنظیمات دستی حفظ می‌شوند؛ فقط هنگام قطع کامل چت، رسانه یا محدودیت ۱۶ کیلوبایت مداخله می‌کند.</string>
+    <string name="autopilot_planes_label">مسیرهای ارتباطی</string>
+    <string name="autopilot_plane_net">شبکه</string>
+    <string name="autopilot_plane_chats">چت</string>
+    <string name="autopilot_plane_media">رسانه</string>
+    <string name="autopilot_rescue_active">نجات اضطراری: %1$s</string>
+    <string name="autopilot_rescue_recovered">بازیابی شد</string>
 </resources>

@@ -33,7 +33,6 @@ class ProxyTileService : TileService() {
         val serviceIntent = Intent(this, ProxyForegroundService::class.java)
 
         val willBeRunning = !server.isRunning
-        var tileFlowsealNotice = Socks5UplinkPolicy.QuickTileNotice.NONE
         if (willBeRunning) {
             val prefs = app.prefsManager
             val activeSocks5Worker = prefs.getActiveWorker(ProxyMode.SOCKS5)
@@ -47,10 +46,8 @@ class ProxyTileService : TileService() {
                 isSocks5Mode = app.config.isSocks5Mode,
                 configUplinkMode = app.config.socks5UplinkMode,
                 persistedUplinkMode = prefs.getSocks5UplinkMode(),
-                isCloudflareAuthorized = prefs.isCloudflareAuthorized(),
                 hasUsableWorker = hasUsableWorker
             )
-            tileFlowsealNotice = decision.notice
 
             if (decision.shouldPersistUplinkMode) {
                 prefs.setSocks5UplinkMode(decision.targetUplinkMode)
@@ -79,9 +76,6 @@ class ProxyTileService : TileService() {
                     startForegroundService(serviceIntent)
                 } else {
                     startService(serviceIntent)
-                }
-                if (tileFlowsealNotice != Socks5UplinkPolicy.QuickTileNotice.NONE) {
-                    NotificationHelper.showSocks5FlowsealFallbackNotification(this, tileFlowsealNotice)
                 }
             }
             updateTileState(willBeRunning)

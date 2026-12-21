@@ -74,7 +74,7 @@ fun UnofficialBuildDialog(
     val haptic = LocalHapticFeedback.current
 
     val officialTelegramUrl = "https://t.me/WhyOKyHb"
-    val officialReleasesUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+    val officialReleasesUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
 
     val isAlreadyPermanentlyDismissed = remember {
         LaunchCountManager.isSecurityNoticeDismissedForever(context)

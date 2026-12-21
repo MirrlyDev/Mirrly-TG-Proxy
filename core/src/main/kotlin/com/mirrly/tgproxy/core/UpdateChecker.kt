@@ -112,8 +112,8 @@ data class ReleaseInfo(
 
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
-    private const val GITHUB_API_RELEASES_URL = "https://api.github.com/repos/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/latest"
-    const val CURRENT_VERSION_NAME = "2.1.4"
+    private const val GITHUB_API_RELEASES_URL = "https://api.github.com/repos/MirrlyDev/Mirrly-TG-Proxy/releases/latest"
+    const val CURRENT_VERSION_NAME = "2.1.5"
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -154,7 +154,7 @@ object UpdateChecker {
                                 ReleaseInfo(
                                     tagName = "",
                                     versionName = currentVersion,
-                                    htmlUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases",
+                                    htmlUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases",
                                     releaseNotes = "",
                                     isUpdateAvailable = false,
                                     downloadUrl = null,
@@ -173,7 +173,7 @@ object UpdateChecker {
 
                             val json = JSONObject(bodyString)
                             val tagName = json.optString("tag_name", "")
-                            val htmlUrl = json.optString("html_url", "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases")
+                            val htmlUrl = json.optString("html_url", "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases")
                             val bodyText = json.optString("body", "")
 
                             val rawAssets = mutableListOf<ReleaseApkAsset>()

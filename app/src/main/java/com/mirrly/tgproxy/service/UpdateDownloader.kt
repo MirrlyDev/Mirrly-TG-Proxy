@@ -64,8 +64,12 @@ object UpdateDownloader {
     private var activeCall: okhttp3.Call? = null
     private var currentDownloadFile: File? = null
 
-    fun cancelDownload() {
+    fun cancelDownload(logCancellation: Boolean = true) {
+        var hadActiveDownload = false
         synchronized(lock) {
+            hadActiveDownload = activeCall != null ||
+                _status.value is DownloadStatus.Downloading ||
+                _status.value is DownloadStatus.Verifying
             isCancelled = true
             try {
                 activeCall?.cancel()
@@ -79,11 +83,13 @@ object UpdateDownloader {
 
             _status.value = DownloadStatus.Idle
         }
-        AppLogger.i(TAG, "Download cancelled by user.")
+        if (logCancellation && hadActiveDownload) {
+            AppLogger.i(TAG, "Download cancelled by user.")
+        }
     }
 
     fun resetStatus() {
-        cancelDownload()
+        cancelDownload(logCancellation = false)
     }
 
     suspend fun downloadAndVerifyApk(

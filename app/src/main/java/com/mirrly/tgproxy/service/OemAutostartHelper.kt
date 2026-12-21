@@ -44,47 +44,204 @@ enum class OemFamily {
     OPPO_REALME_ONEPLUS,
     VIVO,
     SAMSUNG,
+    TRANSSION,
     OTHER
+}
+
+enum class BackgroundRestrictionLevel {
+    AGGRESSIVE,
+    MODERATE,
+    STANDARD
+}
+
+data class DeviceBackgroundProfile(
+    val oemFamily: OemFamily,
+    val firmwareName: String,
+    val firmwareLabel: String,
+    val deviceDisplayName: String,
+    val androidRelease: String,
+    val sdkInt: Int,
+    val aggressiveness: BackgroundRestrictionLevel,
+    val requiresOemStartupStep: Boolean,
+    val hasSeparateBackgroundPowerAction: Boolean,
+    val recommendsCpuAntiFreeze: Boolean,
+    val recommendsAlarmClockWatchdog: Boolean,
+    val recommendsTrafficPulse: Boolean,
+    val recommendsRecentsLock: Boolean,
+    val recommendsDisableUnusedAppPause: Boolean
+) {
+    val deviceSummary: String
+        get() = buildString {
+            if (deviceDisplayName.isNotBlank()) {
+                append(deviceDisplayName)
+                append(" · ")
+            }
+            if (firmwareName.isNotBlank() && !firmwareName.equals("Android", ignoreCase = true)) {
+                append(firmwareName)
+                append(" · ")
+            }
+            append("Android ")
+            append(androidRelease.ifBlank { sdkInt.toString() })
+        }
 }
 
 object OemAutostartHelper {
     private const val TAG = "OemAutostartHelper"
 
-    fun getOemFamily(): OemFamily {
-        val m = Build.MANUFACTURER.lowercase()
-        return when {
-            m.contains("honor") || m.contains("huawei") -> OemFamily.HONOR_HUAWEI
-            m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> OemFamily.XIAOMI
-            m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> OemFamily.OPPO_REALME_ONEPLUS
-            m.contains("vivo") || m.contains("iqoo") -> OemFamily.VIVO
-            m.contains("samsung") -> OemFamily.SAMSUNG
+    private fun readSystemProperty(key: String): String {
+        return try {
+            val clazz = Class.forName("android.os.SystemProperties")
+            val getMethod = clazz.getMethod("get", String::class.java, String::class.java)
+            (getMethod.invoke(null, key, "") as? String).orEmpty().trim()
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    private fun formatVendorDisplay(vendor: String): String {
+        val trimmed = vendor.trim()
+        if (trimmed.isEmpty()) return ""
+        return trimmed.replaceFirstChar { ch ->
+            if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+        }
+    }
+
+    private fun buildDeviceDisplayName(manufacturer: String, brand: String, model: String): String {
+        val cleanModel = model.trim()
+        val cleanBrand = brand.trim()
+        val cleanManufacturer = manufacturer.trim()
+        val vendor = cleanBrand.ifBlank { cleanManufacturer }
+        if (cleanModel.isEmpty()) return formatVendorDisplay(vendor)
+        val startsWithBrand = cleanBrand.isNotEmpty() && cleanModel.startsWith(cleanBrand, ignoreCase = true)
+        val startsWithManufacturer = cleanManufacturer.isNotEmpty() &&
+            cleanModel.startsWith(cleanManufacturer, ignoreCase = true)
+        if (startsWithBrand || startsWithManufacturer || vendor.isEmpty()) {
+            return cleanModel
+        }
+        return "${formatVendorDisplay(vendor)} $cleanModel"
+    }
+
+    internal fun detectDeviceProfile(
+        manufacturer: String,
+        brand: String,
+        model: String,
+        display: String,
+        androidRelease: String,
+        sdkInt: Int,
+        readProp: (String) -> String = { "" }
+    ): DeviceBackgroundProfile {
+        val m = manufacturer.lowercase().trim()
+        val b = brand.lowercase().trim()
+        val combined = "$m $b"
+        val displayLower = display.lowercase()
+
+        val oemFamily = when {
+            combined.contains("honor") || combined.contains("huawei") -> OemFamily.HONOR_HUAWEI
+            combined.contains("xiaomi") || combined.contains("redmi") || combined.contains("poco") -> OemFamily.XIAOMI
+            combined.contains("oppo") || combined.contains("realme") || combined.contains("oneplus") ->
+                OemFamily.OPPO_REALME_ONEPLUS
+            combined.contains("vivo") || combined.contains("iqoo") -> OemFamily.VIVO
+            combined.contains("samsung") -> OemFamily.SAMSUNG
+            combined.contains("tecno") || combined.contains("infinix") ||
+                combined.contains("itel") || combined.contains("transsion") -> OemFamily.TRANSSION
             else -> OemFamily.OTHER
         }
-    }
 
-    fun getOemBrandName(): String {
-        val m = Build.MANUFACTURER.lowercase()
-        return when {
-            m.contains("honor") -> "MagicOS · Honor"
-            m.contains("huawei") -> "EMUI · Huawei"
-            m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> "HyperOS · Xiaomi"
-            m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> "ColorOS · Realme UI"
-            m.contains("vivo") || m.contains("iqoo") -> "OriginOS · Vivo"
-            m.contains("samsung") -> "One UI · Samsung"
-            else -> "Android"
+        val (firmwareName, firmwareLabel) = when (oemFamily) {
+            OemFamily.VIVO -> {
+                val vivoOsName = readProp("ro.vivo.os.name")
+                val vivoDisplay = readProp("ro.vivo.os.build.display.id")
+                val vivoProductVer = readProp("ro.vivo.product.version")
+                val isOrigin = listOf(vivoOsName, vivoDisplay, vivoProductVer, display)
+                    .any { it.contains("origin", ignoreCase = true) }
+                val fw = if (isOrigin) "OriginOS" else "Funtouch OS"
+                val vendor = if (combined.contains("iqoo")) "iQOO" else "Vivo"
+                fw to "$fw · $vendor"
+            }
+            OemFamily.XIAOMI -> {
+                val hyperVer = readProp("ro.mi.os.version.name")
+                val fw = if (hyperVer.isNotBlank() || displayLower.contains("hyperos")) "HyperOS" else "MIUI"
+                val vendor = when {
+                    combined.contains("poco") -> "POCO"
+                    combined.contains("redmi") -> "Redmi"
+                    else -> "Xiaomi"
+                }
+                fw to "$fw · $vendor"
+            }
+            OemFamily.HONOR_HUAWEI -> {
+                val magicVer = readProp("msc.config.magic.version").ifBlank { readProp("ro.build.version.magic") }
+                val isHonor = b.contains("honor") || m.contains("honor") || magicVer.isNotBlank()
+                if (isHonor) "MagicOS" to "MagicOS · Honor" else "EMUI" to "EMUI · Huawei"
+            }
+            OemFamily.OPPO_REALME_ONEPLUS -> {
+                when {
+                    combined.contains("oneplus") -> "OxygenOS" to "OxygenOS · OnePlus"
+                    combined.contains("realme") -> "Realme UI" to "Realme UI · Realme"
+                    else -> "ColorOS" to "ColorOS · Oppo"
+                }
+            }
+            OemFamily.SAMSUNG -> "One UI" to "One UI · Samsung"
+            OemFamily.TRANSSION -> {
+                when {
+                    combined.contains("infinix") -> "XOS" to "XOS · Infinix"
+                    combined.contains("itel") -> "itel OS" to "itel OS · itel"
+                    else -> "HiOS" to "HiOS · Tecno"
+                }
+            }
+            OemFamily.OTHER -> "Android" to "Android"
         }
-    }
 
-    fun isOemAutostartSupported(): Boolean {
-        return when (getOemFamily()) {
+        val aggressiveness = when (oemFamily) {
             OemFamily.HONOR_HUAWEI,
             OemFamily.XIAOMI,
             OemFamily.OPPO_REALME_ONEPLUS,
-            OemFamily.VIVO -> true
-            OemFamily.SAMSUNG,
-            OemFamily.OTHER -> false
+            OemFamily.VIVO,
+            OemFamily.TRANSSION -> BackgroundRestrictionLevel.AGGRESSIVE
+            OemFamily.SAMSUNG -> BackgroundRestrictionLevel.MODERATE
+            OemFamily.OTHER -> BackgroundRestrictionLevel.STANDARD
         }
+
+        return DeviceBackgroundProfile(
+            oemFamily = oemFamily,
+            firmwareName = firmwareName,
+            firmwareLabel = firmwareLabel,
+            deviceDisplayName = buildDeviceDisplayName(manufacturer, brand, model),
+            androidRelease = androidRelease.trim(),
+            sdkInt = sdkInt,
+            aggressiveness = aggressiveness,
+            requiresOemStartupStep = aggressiveness != BackgroundRestrictionLevel.STANDARD,
+            hasSeparateBackgroundPowerAction = oemFamily in setOf(
+                OemFamily.VIVO,
+                OemFamily.XIAOMI,
+                OemFamily.OPPO_REALME_ONEPLUS,
+                OemFamily.SAMSUNG,
+                OemFamily.TRANSSION
+            ),
+            recommendsCpuAntiFreeze = aggressiveness == BackgroundRestrictionLevel.AGGRESSIVE,
+            recommendsAlarmClockWatchdog = aggressiveness != BackgroundRestrictionLevel.STANDARD || sdkInt >= 34,
+            recommendsTrafficPulse = aggressiveness != BackgroundRestrictionLevel.STANDARD,
+            recommendsRecentsLock = aggressiveness == BackgroundRestrictionLevel.AGGRESSIVE,
+            recommendsDisableUnusedAppPause = sdkInt >= 30
+        )
     }
+
+    fun getDeviceProfile(): DeviceBackgroundProfile {
+        return detectDeviceProfile(
+            manufacturer = Build.MANUFACTURER.orEmpty(),
+            brand = Build.BRAND.orEmpty(),
+            model = Build.MODEL.orEmpty(),
+            display = Build.DISPLAY.orEmpty(),
+            androidRelease = Build.VERSION.RELEASE.orEmpty(),
+            sdkInt = Build.VERSION.SDK_INT,
+            readProp = ::readSystemProperty
+        )
+    }
+
+    fun getOemFamily(): OemFamily = getDeviceProfile().oemFamily
+
+    fun getOemBrandName(): String = getDeviceProfile().firmwareLabel
+
+    fun isOemAutostartSupported(): Boolean = getDeviceProfile().requiresOemStartupStep
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
@@ -116,7 +273,43 @@ object OemAutostartHelper {
         }
     }
 
+    private fun launchFirstMatchingCandidate(context: Context, candidates: List<Intent>): Boolean {
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val matches = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                if (matches.isNotEmpty()) {
+                    context.startActivity(intent)
+                    AppLogger.i(TAG, "Launched OEM settings activity: ${intent.component}")
+                    return true
+                }
+            } catch (e: Exception) {
+                AppLogger.d(TAG, "Failed candidate ${intent.component}: ${e.message}")
+            }
+        }
+        return false
+    }
+
+    fun openAppDetailsSettings(context: Context): Boolean {
+        return try {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+            true
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Failed to open application details settings: ${e.message}")
+            false
+        }
+    }
+
     fun openAutostartSettings(context: Context): Boolean {
+        val profile = getDeviceProfile()
+        if (profile.oemFamily == OemFamily.SAMSUNG) {
+            return openBackgroundPowerSettings(context)
+        }
+
         val m = Build.MANUFACTURER.lowercase()
         val candidates = mutableListOf<Intent>()
 
@@ -146,34 +339,60 @@ object OemAutostartHelper {
         }
         if (m.contains("vivo") || m.contains("iqoo")) {
             candidates.add(Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")))
+            candidates.add(Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager")))
             candidates.add(Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")))
         }
-
-        for (intent in candidates) {
-            try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val matches = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-                if (matches.isNotEmpty()) {
-                    context.startActivity(intent)
-                    AppLogger.i(TAG, "Launched OEM autostart activity: ${intent.component}")
-                    return true
-                }
-            } catch (e: Exception) {
-                AppLogger.d(TAG, "Failed candidate ${intent.component}: ${e.message}")
-            }
+        if (profile.oemFamily == OemFamily.TRANSSION) {
+            candidates.add(Intent().setComponent(ComponentName("com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity")))
+            candidates.add(Intent().setComponent(ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.module.autostart.AutoStartActivity")))
         }
 
-        // Fallback to app details
-        return try {
-            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${context.packageName}")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(fallback)
-            true
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed fallback to application details settings: ${e.message}")
-            false
+        if (launchFirstMatchingCandidate(context, candidates)) {
+            return true
         }
+        return openAppDetailsSettings(context)
+    }
+
+    fun openBackgroundPowerSettings(context: Context): Boolean {
+        val profile = getDeviceProfile()
+        val appLabel = try {
+            context.applicationInfo.loadLabel(context.packageManager).toString()
+        } catch (_: Exception) {
+            context.packageName
+        }
+
+        val candidates = when (profile.oemFamily) {
+            OemFamily.VIVO -> listOf(
+                Intent().setComponent(ComponentName("com.vivo.abe", "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity")),
+                Intent().setComponent(ComponentName("com.iqoo.powersaving", "com.iqoo.powersaving.PowerSavingManagerActivity")),
+                Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"))
+            )
+            OemFamily.XIAOMI -> listOf(
+                Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")).apply {
+                    putExtra("package_name", context.packageName)
+                    putExtra("package_label", appLabel)
+                },
+                Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsContainerManagementActivity"))
+            )
+            OemFamily.OPPO_REALME_ONEPLUS -> listOf(
+                Intent().setComponent(ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")),
+                Intent().setComponent(ComponentName("com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaue.PowerUsageModelActivity"))
+            )
+            OemFamily.SAMSUNG -> listOf(
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity"))
+            )
+            OemFamily.TRANSSION -> listOf(
+                Intent().setComponent(ComponentName("com.transsion.phonemaster", "com.cyin.himgr.powersaving.PowerSavingActivity"))
+            )
+            OemFamily.HONOR_HUAWEI -> return openAutostartSettings(context)
+            OemFamily.OTHER -> emptyList()
+        }
+
+        if (launchFirstMatchingCandidate(context, candidates)) {
+            return true
+        }
+        return openAppDetailsSettings(context)
     }
 }

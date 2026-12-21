@@ -390,7 +390,7 @@ fun AboutScreen(
                         iconTint = ActiveGreenLed,
                         title = stringResource(R.string.about_link_repo_title),
                         subtitle = stringResource(R.string.about_link_repo_sub),
-                        onClick = { pendingRedirectUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy" }
+                        onClick = { pendingRedirectUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy" }
                     )
 
                     HorizontalDivider(thickness = 1.dp, color = Color(0xFF141824))
@@ -412,7 +412,7 @@ fun AboutScreen(
                         iconTint = Color(0xFFFF9E00),
                         title = stringResource(R.string.about_link_issue_title),
                         subtitle = stringResource(R.string.about_link_issue_sub),
-                        onClick = { pendingRedirectUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/issues/new" }
+                        onClick = { pendingRedirectUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/issues/new" }
                     )
 
                     HorizontalDivider(thickness = 1.dp, color = Color(0xFF141824))
@@ -586,7 +586,7 @@ fun AboutScreen(
                         Button(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                pendingRedirectUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy"
+                                pendingRedirectUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy"
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.Transparent,

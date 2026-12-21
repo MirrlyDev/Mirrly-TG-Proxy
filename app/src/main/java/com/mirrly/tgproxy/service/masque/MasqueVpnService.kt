@@ -83,6 +83,7 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
         if (requiresForeground && !startForegroundCompat(buildNotification(VpnUiState.CONNECTING, ""))) {
             AppLogger.e(TAG, "MasqueVpnService failed to promote to foreground for $action; stopping")
             MirrlyApplication.instance.prefsManager.setVpnModeEnabled(false)
+            ProxyResurrectionManager.cancelIfNoActiveServices(this)
             setUiState(VpnUiState.DISCONNECTED)
             stopSelf()
             return START_NOT_STICKY
@@ -100,11 +101,11 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
             }
             ACTION_RESTART -> {
                 restartVpnInternal()
-                return START_STICKY
+                return START_NOT_STICKY
             }
             ACTION_START, SERVICE_INTERFACE -> {
                 startVpnInternal()
-                return START_STICKY
+                return START_NOT_STICKY
             }
             else -> {
                 AppLogger.w(TAG, "Unknown MASQUE action: $action")
@@ -133,6 +134,7 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
     }
 
     private fun startVpnInternal() {
+        ProxyResurrectionManager.cancelImmediateResurrection(this)
         synchronized(startingOrStoppingLock) {
             if (_vpnState.value == VpnUiState.CONNECTED || _vpnState.value == VpnUiState.CONNECTING) {
                 return
@@ -151,6 +153,12 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
 
     private fun restartVpnInternal() {
         synchronized(startingOrStoppingLock) {
+            if (!isRunning && _vpnState.value == VpnUiState.DISCONNECTED) {
+                AppLogger.d(TAG, "restartVpnInternal skipped: MASQUE service is not active")
+                stopForegroundSafely()
+                stopSelf()
+                return
+            }
             startJob?.cancel()
             monitorJob?.cancel()
             MasqueNativeEngine.nativeStopSession()
@@ -458,10 +466,8 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
 
             isRunning = false
             sessionStartElapsedMs = 0L
-            if (!stoppingService) {
-                MirrlyApplication.instance.prefsManager.setVpnModeEnabled(false)
-                ProxyResurrectionManager.cancelIfNoActiveServices(this)
-            }
+            MirrlyApplication.instance.prefsManager.setVpnModeEnabled(false)
+            ProxyResurrectionManager.cancelIfNoActiveServices(this)
             setUiState(VpnUiState.DISCONNECTED)
             val prevErr = _vpnStatus.value.let {
                 if (it.phase == "error") it.errorCode to it.errorMessage else null to null

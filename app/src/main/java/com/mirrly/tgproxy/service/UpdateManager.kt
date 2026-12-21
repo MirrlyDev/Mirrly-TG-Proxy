@@ -115,7 +115,7 @@ object UpdateManager {
             MirrlyApplication.instance.prefsManager.isUpdateVersionIgnored(cleanCachedVersion)
         } catch (_: Exception) { false }
 
-        val cachedHtmlUrl = prefs.getString(KEY_CACHED_HTML_URL, "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases") ?: ""
+        val cachedHtmlUrl = prefs.getString(KEY_CACHED_HTML_URL, "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases") ?: ""
         val cachedNotes = prefs.getString(KEY_CACHED_RELEASE_NOTES, "") ?: ""
         val cachedDownloadUrl = prefs.getString(KEY_CACHED_DOWNLOAD_URL, null)
         val cachedSha256 = prefs.getString(KEY_CACHED_EXPECTED_SHA256, null)
@@ -238,7 +238,7 @@ object UpdateManager {
                     val upToDate = ReleaseInfo(
                         tagName = currentAppVersion,
                         versionName = currentAppVersion,
-                        htmlUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases",
+                        htmlUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases",
                         releaseNotes = "",
                         isUpdateAvailable = false,
                         isNotModified = true

@@ -23,6 +23,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -84,6 +86,21 @@ object ProxyResurrectionManager {
         scheduleWatchdogHeartbeat(context)
     }
 
+    internal enum class WatchdogAlarmStrategy {
+        ALARM_CLOCK,
+        EXACT_ALLOW_WHILE_IDLE,
+        INEXACT_ALLOW_WHILE_IDLE
+    }
+
+    internal fun resolveAlarmStrategy(
+        preferAlarmClock: Boolean,
+        canScheduleExact: Boolean
+    ): WatchdogAlarmStrategy = when {
+        preferAlarmClock -> WatchdogAlarmStrategy.ALARM_CLOCK
+        canScheduleExact -> WatchdogAlarmStrategy.EXACT_ALLOW_WHILE_IDLE
+        else -> WatchdogAlarmStrategy.INEXACT_ALLOW_WHILE_IDLE
+    }
+
     /**
      * Запускает периодический сторожевой таймер (Heartbeat) при успешном старте службы.
      */
@@ -92,8 +109,28 @@ object ProxyResurrectionManager {
         if (!prefsManager.isProxyActive() && !prefsManager.isVpnModeEnabled()) return
 
         cancelImmediateAlarms(context)
+        cancelWatchdogAlarm(context)
         scheduleWatchdogHeartbeat(context)
         AppLogger.i(TAG, "Watchdog heartbeat armed (every ${WATCHDOG_INTERVAL_MS / 60000}m)")
+    }
+
+    /**
+     * Применяет настройку системного будильника (AlarmClockInfo): сбрасывает ранее
+     * зарегистрированный AlarmClock (чтобы сразу убрать значок будильника из статус-бара)
+     * и при активной службе перевзводит сторожевой таймер по выбранной стратегии.
+     */
+    fun applyAlarmClockPreference(context: Context) {
+        cancelImmediateAlarms(context)
+        cancelWatchdogAlarm(context)
+        val app = MirrlyApplication.instance
+        val prefsManager = app.prefsManager
+        if (prefsManager.isProxyActive() || prefsManager.isVpnModeEnabled()) {
+            scheduleWatchdogHeartbeat(context)
+            AppLogger.i(
+                TAG,
+                "Watchdog re-armed after alarm clock preference change (preferAlarmClock=${app.config.isAlarmClockWatchdogEnabled})"
+            )
+        }
     }
 
     /**
@@ -147,14 +184,28 @@ object ProxyResurrectionManager {
 
         val isProxyAlive = !isProxyActive || app.proxyServer.isRunning
         val isVpnRunning = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.isRunning else MirrlyVpnService.isRunning
-        val isVpnAlive = !isVpnActive || isVpnRunning
+        val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.prepare(context) else MirrlyVpnService.prepare(context)
+        val externalVpnActive = isExternalSystemVpnActive(context, isVpnRunning)
+        val suppressVpn = isVpnActive && shouldSuppressVpnForExternalOwner(
+            isOurVpnRunning = isVpnRunning,
+            hasVpnPermission = (vpnPrep == null),
+            hasActiveVpnTransport = externalVpnActive
+        )
+        if (suppressVpn) {
+            AppLogger.w(TAG, "Watchdog heartbeat: VPN permission revoked or external VPN active (external=$externalVpnActive); clearing stale vpn_mode_enabled")
+            prefsManager.setVpnModeEnabled(false)
+            cancelIfNoActiveServices(context)
+            if (!isProxyActive) return
+        }
+        val effectiveVpnActive = isVpnActive && !suppressVpn
+        val isVpnAlive = !effectiveVpnActive || isVpnRunning
 
         if (isProxyActive && app.proxyServer.isRunning) {
             refreshWakeLockIfRunning(context)
         }
 
         if (isProxyAlive && isVpnAlive) {
-            AppLogger.d(TAG, "Watchdog heartbeat: active services alive (proxy=$isProxyActive, vpn=$isVpnActive)")
+            AppLogger.d(TAG, "Watchdog heartbeat: active services alive (proxy=$isProxyActive, vpn=$effectiveVpnActive)")
             scheduleWatchdogHeartbeat(context)
         } else {
             AppLogger.w(TAG, "Watchdog heartbeat detected stopped active service (proxyAlive=$isProxyAlive, vpnAlive=$isVpnAlive)! Resurrecting now...")
@@ -214,22 +265,21 @@ object ProxyResurrectionManager {
         context: Context
     ) {
         try {
+            val app = MirrlyApplication.instance
+            val preferAlarmClock = app.config.isAlarmClockWatchdogEnabled
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val app = MirrlyApplication.instance
-                val preferAlarmClock = app.config.isAlarmClockWatchdogEnabled
-                if (preferAlarmClock) {
-                    armAlarmClock(alarmManager, triggerAtMillis, pendingIntent, context)
+                val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    alarmManager.canScheduleExactAlarms()
                 } else {
-                    val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        alarmManager.canScheduleExactAlarms()
-                    } else {
-                        true
-                    }
-                    if (canExact) {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-                    } else {
+                    true
+                }
+                when (resolveAlarmStrategy(preferAlarmClock, canExact)) {
+                    WatchdogAlarmStrategy.ALARM_CLOCK ->
                         armAlarmClock(alarmManager, triggerAtMillis, pendingIntent, context)
-                    }
+                    WatchdogAlarmStrategy.EXACT_ALLOW_WHILE_IDLE ->
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                    WatchdogAlarmStrategy.INEXACT_ALLOW_WHILE_IDLE ->
+                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
@@ -238,9 +288,15 @@ object ProxyResurrectionManager {
             }
         } catch (_: SecurityException) {
             try {
-                armAlarmClock(alarmManager, triggerAtMillis, pendingIntent, context)
+                if (MirrlyApplication.instance.config.isAlarmClockWatchdogEnabled) {
+                    armAlarmClock(alarmManager, triggerAtMillis, pendingIntent, context)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                }
             } catch (fallbackEx: Exception) {
-                AppLogger.w(TAG, "Failed to arm alarm via alarm clock fallback: ${fallbackEx.message}")
+                AppLogger.w(TAG, "Failed to arm alarm via fallback: ${fallbackEx.message}")
             }
         } catch (e: Exception) {
             AppLogger.w(TAG, "Unexpected error scheduling alarm: ${e.message}")
@@ -360,24 +416,35 @@ object ProxyResurrectionManager {
         val isVpnActive = prefsManager.isVpnModeEnabled()
         val isVpnRunning = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.isRunning else MirrlyVpnService.isRunning
         val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.prepare(context) else MirrlyVpnService.prepare(context)
+        val externalVpnActive = isExternalSystemVpnActive(context, isVpnRunning)
+        val suppressVpn = isVpnActive && shouldSuppressVpnForExternalOwner(
+            isOurVpnRunning = isVpnRunning,
+            hasVpnPermission = (vpnPrep == null),
+            hasActiveVpnTransport = externalVpnActive
+        )
+        if (suppressVpn) {
+            AppLogger.w(TAG, "resurrectIfNeeded (source=$reason): clearing stale vpn_mode_enabled (permMissing=${vpnPrep != null}, externalVpn=$externalVpnActive)")
+            prefsManager.setVpnModeEnabled(false)
+            cancelIfNoActiveServices(context)
+        }
 
         val plan = AutostartPolicy.evaluateResurrection(
             isProxyActiveInPrefs = isProxyActive,
-            isVpnActiveInPrefs = isVpnActive,
+            isVpnActiveInPrefs = isVpnActive && !suppressVpn,
             isProxyRunning = isServerRunning,
             isVpnRunning = isVpnRunning,
-            hasVpnPermission = (vpnPrep == null)
+            hasVpnPermission = (vpnPrep == null && !externalVpnActive)
         )
 
         AppLogger.i(
             TAG,
             "resurrectIfNeeded (source=$reason): isProxyActive=$isProxyActive, " +
-                "isServerRunning=$isServerRunning, isVpnActive=$isVpnActive, isVpnRunning=$isVpnRunning"
+                "isServerRunning=$isServerRunning, isVpnActive=$isVpnActive, isVpnRunning=$isVpnRunning, externalVpn=$externalVpnActive"
         )
 
         if (!plan.resurrectProxy && !plan.resurrectVpn) {
-            if (isVpnActive && !isVpnRunning && vpnPrep != null) {
-                AppLogger.w(TAG, "Cannot resurrect VPN service: VPN permission not granted")
+            if (suppressVpn) {
+                AppLogger.w(TAG, "Cannot resurrect VPN service: VPN permission revoked or external VPN active")
             } else {
                 AppLogger.d(TAG, "Resurrection skipped: active services are already running or stopped intentionally")
             }
@@ -410,10 +477,148 @@ object ProxyResurrectionManager {
             AppLogger.i(TAG, "Successfully requested ProxyForegroundService resurrection ($reason)")
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to start service during resurrection ($reason): ${e.message}")
-            // Если Android 14+ заблокировал прямой запуск из фона (ForegroundServiceStartNotAllowedException),
-            // взводим микро-будильник через setAlarmClock на +300мс, гарантирующий исключение из блокировки
-            armMicroResurrectionAlarmClock(context)
+            // Если Android 14+ заблокировал прямой запуск из фона (ForegroundServiceStartNotAllowedException)
+            // и пользователь не отключил значок системного будильника, взводим микро-будильник через setAlarmClock на +300мс
+            if (app.config.isAlarmClockWatchdogEnabled) {
+                armMicroResurrectionAlarmClock(context)
+            } else {
+                AppLogger.d(TAG, "Skipping setAlarmClock micro-fallback because AlarmClock watchdog is disabled by user")
+            }
         }
+    }
+
+    internal fun shouldSuppressVpnForExternalOwner(
+        isOurVpnRunning: Boolean,
+        hasVpnPermission: Boolean,
+        hasActiveVpnTransport: Boolean
+    ): Boolean {
+        if (isOurVpnRunning) return false
+        return !hasVpnPermission || hasActiveVpnTransport
+    }
+
+    internal fun isExternalSystemVpnActive(
+        context: Context,
+        isOurVpnRunning: Boolean
+    ): Boolean {
+        if (isOurVpnRunning) return false
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return false
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    internal fun isSameBootSession(savedBootCount: Int, currentBootCount: Int): Boolean {
+        if (savedBootCount < 0 || currentBootCount < 0) return true
+        return savedBootCount == currentBootCount
+    }
+
+    internal fun shouldRecoverInterruptedFlag(
+        isMarkedActive: Boolean,
+        savedBootCount: Int,
+        currentBootCount: Int,
+        isAlreadyRunning: Boolean,
+        alreadyRequestedByAutostart: Boolean
+    ): Boolean {
+        if (!isMarkedActive || isAlreadyRunning || alreadyRequestedByAutostart) return false
+        return isSameBootSession(savedBootCount, currentBootCount)
+    }
+
+    /**
+     * Восстанавливает службы, прерванные системным SIGKILL в рамках текущей загрузки ОС
+     * (без вызова onDestroy / onTaskRemoved), при входе пользователя в приложение.
+     * Устаревшие флаги от предыдущей загрузки ОС очищаются.
+     */
+    fun recoverInterruptedSessionOnAppStart(
+        context: Context,
+        skipProxy: Boolean = false,
+        skipVpn: Boolean = false
+    ): Boolean {
+        val app = MirrlyApplication.instance
+        val prefsManager = app.prefsManager
+        val currentBoot = prefsManager.getCurrentBootCount()
+
+        if (prefsManager.isProxyActive() && !isSameBootSession(prefsManager.getProxyActiveBootCount(), currentBoot)) {
+            AppLogger.i(TAG, "Clearing stale pre-reboot proxy_service_active flag (currentBoot=$currentBoot)")
+            prefsManager.setProxyActive(false)
+        }
+        if (prefsManager.isVpnModeEnabled() && !isSameBootSession(prefsManager.getVpnActiveBootCount(), currentBoot)) {
+            AppLogger.i(TAG, "Clearing stale pre-reboot vpn_mode_enabled flag (currentBoot=$currentBoot)")
+            prefsManager.setVpnModeEnabled(false)
+        }
+
+        val isProxyRunning = app.proxyServer.isRunning
+        val isVpnRunning = if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
+            MasqueVpnService.isRunning
+        } else {
+            MirrlyVpnService.isRunning
+        }
+        val isSocks5WorkerMissing = app.config.isSocks5WorkerMissing(
+            prefsManager.getActiveWorker(com.mirrly.tgproxy.core.ProxyMode.SOCKS5).domain
+        )
+        val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
+            MasqueVpnService.prepare(context)
+        } else {
+            MirrlyVpnService.prepare(context)
+        }
+        val externalVpnActive = isExternalSystemVpnActive(context, isVpnRunning)
+        val suppressVpn = prefsManager.isVpnModeEnabled() && shouldSuppressVpnForExternalOwner(
+            isOurVpnRunning = isVpnRunning,
+            hasVpnPermission = (vpnPrep == null),
+            hasActiveVpnTransport = externalVpnActive
+        )
+        if (suppressVpn) {
+            AppLogger.w(TAG, "Clearing stale vpn_mode_enabled on app start (permMissing=${vpnPrep != null}, externalVpn=$externalVpnActive)")
+            prefsManager.setVpnModeEnabled(false)
+        }
+
+        val recoverProxy = !isSocks5WorkerMissing && shouldRecoverInterruptedFlag(
+            isMarkedActive = prefsManager.isProxyActive(),
+            savedBootCount = prefsManager.getProxyActiveBootCount(),
+            currentBootCount = currentBoot,
+            isAlreadyRunning = isProxyRunning,
+            alreadyRequestedByAutostart = skipProxy
+        )
+        val recoverVpn = !suppressVpn && (vpnPrep == null) && shouldRecoverInterruptedFlag(
+            isMarkedActive = prefsManager.isVpnModeEnabled(),
+            savedBootCount = prefsManager.getVpnActiveBootCount(),
+            currentBootCount = currentBoot,
+            isAlreadyRunning = isVpnRunning,
+            alreadyRequestedByAutostart = skipVpn
+        )
+
+        var proxyStartRequested = false
+        if (recoverProxy) {
+            AppLogger.i(TAG, "Recovering interrupted proxy session after OS process kill...")
+            val serviceIntent = Intent(context, ProxyForegroundService::class.java).apply {
+                action = ProxyForegroundService.ACTION_START
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(serviceIntent)
+                } else {
+                    context.startService(serviceIntent)
+                }
+                proxyStartRequested = true
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Failed to recover interrupted proxy session: ${e.message}")
+            }
+        }
+
+        if (recoverVpn) {
+            AppLogger.i(TAG, "Recovering interrupted VPN session after OS process kill...")
+            if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
+                MasqueVpnService.start(context)
+            } else {
+                MirrlyVpnService.start(context)
+            }
+        }
+
+        return proxyStartRequested
     }
 
     private fun armMicroResurrectionAlarmClock(context: Context) {

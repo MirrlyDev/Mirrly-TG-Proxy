@@ -89,31 +89,31 @@ fun UpdateScreen(
         listOf(
             ReleaseApkAsset(
                 name = "MTGP [$ver+$code] [arm64-v8a].apk",
-                downloadUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Barm64-v8a%5D.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Barm64-v8a%5D.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.ARM64
             ),
             ReleaseApkAsset(
                 name = "MTGP [$ver+$code] [universal].apk",
-                downloadUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Buniversal%5D.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Buniversal%5D.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.UNIVERSAL
             ),
             ReleaseApkAsset(
                 name = "MTGP [$ver+$code] [armeabi-v7a].apk",
-                downloadUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Barmeabi-v7a%5D.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Barmeabi-v7a%5D.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.ARM_V7
             ),
             ReleaseApkAsset(
                 name = "MTGP [$ver+$code] [x86_64].apk",
-                downloadUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Bx86_64%5D.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Bx86_64%5D.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.X86_64
             ),
             ReleaseApkAsset(
                 name = "MTGP [$ver+$code] [x86].apk",
-                downloadUrl = "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Bx86%5D.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Bx86%5D.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.X86
             )
@@ -705,7 +705,7 @@ fun UpdateScreen(
                                     Button(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            val url = releaseInfo?.downloadUrl ?: "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases/latest"
+                                            val url = releaseInfo?.downloadUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/latest"
                                             pendingRedirectUrl = url
                                         },
                                         modifier = Modifier
@@ -809,7 +809,7 @@ fun UpdateScreen(
                                                         )
                                                     }
                                                 } else {
-                                                    pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+                                                    pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
@@ -879,7 +879,7 @@ fun UpdateScreen(
                                                         )
                                                     }
                                                 } else {
-                                                    pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+                                                    pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
@@ -986,7 +986,7 @@ fun UpdateScreen(
                                     Button(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+                                            pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
                                         },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color.Transparent,
@@ -1143,7 +1143,7 @@ fun UpdateScreen(
                                                     )
                                                 }
                                             } else {
-                                                pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+                                                pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
@@ -1345,7 +1345,7 @@ fun UpdateScreen(
                 actions = {
                     IconButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy/releases"
+                        pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
                     }) {
                         MirrlyIcon(
                             id = R.drawable.ic_github,

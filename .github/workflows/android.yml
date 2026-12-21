@@ -21,7 +21,7 @@ jobs:
           ENGINE_DIR="$(dirname "$GITHUB_WORKSPACE")/mirrlyengine"
           rm -rf "$ENGINE_DIR"
           if ! git clone --depth 1 "https://github.com/${{ github.repository_owner }}/mirrlyengine.git" "$ENGINE_DIR"; then
-            git clone --depth 1 "https://github.com/joycecurcirt539-dot/mirrlyengine.git" "$ENGINE_DIR"
+            git clone --depth 1 "https://github.com/MirrlyDev/mirrlyengine.git" "$ENGINE_DIR"
           fi
 
       - name: Set up JDK 17

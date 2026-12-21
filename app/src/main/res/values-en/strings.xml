@@ -68,11 +68,26 @@
     <string name="onboarding_bg_oem_title">Autostart &amp; background launch</string>
     <string name="onboarding_bg_oem_btn">Open startup settings</string>
     <string name="onboarding_bg_oem_btn_reopen">Open again</string>
-    <string name="onboarding_bg_oem_steps_honor">1. Tap Open startup settings below.\n2. Find Mirrly TG Proxy and switch management from automatic to manual.\n3. Enable all three toggles: Auto-launch, Secondary launch, and Run in background, then tap OK.</string>
-    <string name="onboarding_bg_oem_steps_xiaomi">1. Tap Open startup settings below.\n2. Enable Autostart for Mirrly TG Proxy.\n3. In Battery saver settings, select No restrictions.</string>
-    <string name="onboarding_bg_oem_steps_oppo">1. Tap Open startup settings below.\n2. Allow Auto-launch and unrestricted background activity.</string>
-    <string name="onboarding_bg_oem_steps_vivo">1. Tap Open startup settings below.\n2. Allow background launch and high background power usage.</string>
+    <string name="onboarding_bg_oem_steps_honor">1. Tap Open startup settings below.\n2. Find Mirrly TG Proxy and switch management from automatic to manual.\n3. Enable Auto-launch, Secondary launch, and Run in background, then tap OK.\n4. In Recents, pull the app card down to lock it.</string>
+    <string name="onboarding_bg_oem_steps_xiaomi">1. Tap Autostart below and enable Background autostart for Mirrly TG Proxy.\n2. Tap Background power (Battery saver) and select No restrictions.\n3. In Recents, long-press the app card and tap the padlock icon.</string>
+    <string name="onboarding_bg_oem_steps_oppo">1. Tap Autostart below and allow Auto-launch for Mirrly TG Proxy.\n2. Tap Background power and enable Allow background activity.\n3. In Recents, open the app card menu and select Lock.</string>
+    <string name="onboarding_bg_oem_steps_vivo">1. Tap Autostart below and allow background launch for Mirrly TG Proxy.\n2. Tap Background power and allow High background power consumption (or set Battery to Unrestricted in App Info).\n3. In Recents, tap the top padlock icon on the Mirrly TG Proxy card (not Small window).</string>
+    <string name="onboarding_bg_oem_steps_samsung">1. Tap Battery settings below and under Device care -&gt; Battery -&gt; Background usage limits add Mirrly TG Proxy to Never sleeping apps.\n2. Under App info -&gt; Battery, select Unrestricted.</string>
+    <string name="onboarding_bg_oem_steps_transsion">1. Tap Autostart below and enable Auto-start for Mirrly TG Proxy.\n2. Tap Background power and allow unrestricted background activity.\n3. Lock the app card in Recents.</string>
     <string name="onboarding_bg_oem_steps_generic">No separate OEM startup menu is required for this OS. You can continue right away.</string>
+    <string name="onboarding_bg_unused_app_pause_hint">In App info, also disable Pause app activity if unused.</string>
+    <string name="onboarding_bg_device_detected">Device: %1$s</string>
+    <string name="onboarding_bg_desc_aggressive">%1$s freezes background apps after 3–5 minutes. Enable the items below so the proxy stays connected.</string>
+    <string name="onboarding_bg_desc_moderate">%1$s may restrict background execution. Enable the items below for stable operation.</string>
+    <string name="onboarding_bg_desc_standard">Disabling Android battery optimization is enough on this system.</string>
+    <string name="onboarding_bg_oem_title_for_firmware">Settings for %1$s</string>
+    <string name="onboarding_bg_oem_btn_autostart">Autostart</string>
+    <string name="onboarding_bg_oem_btn_bg_power">Background power</string>
+    <string name="onboarding_bg_oem_btn_battery_settings">Battery settings</string>
+    <string name="onboarding_bg_oem_btn_app_info">App info</string>
+    <string name="onboarding_bg_apply_recommended_btn">Enable recommended for %1$s</string>
+    <string name="onboarding_bg_recommended_for_firmware">Required for %1$s</string>
+    <string name="onboarding_bg_oem_confirm_title_for_firmware">%1$s settings enabled</string>
     <string name="onboarding_bg_oem_confirm_title">Manual mode and background run enabled</string>
     <string name="onboarding_bg_oem_confirm_hint">Open startup settings first and enable the required toggles</string>
     <string name="onboarding_bg_status_required">Required</string>
@@ -403,14 +418,15 @@
     <!-- System Startup Manager (OEM Startup & Unrestricted) -->
     <string name="settings_oem_autostart_title">System Startup Manager</string>
     <string name="settings_oem_autostart_desc">Direct shortcut to the system autostart manager to remove background execution restrictions.</string>
-    <string name="settings_oem_autostart_firmware">For MagicOS (Honor), EMUI (Huawei), HyperOS (Xiaomi), ColorOS (Oppo/Realme), OriginOS (Vivo).</string>
-    <string name="settings_oem_autostart_btn">Configure</string>
+    <string name="settings_oem_autostart_firmware">For MagicOS (Honor), EMUI (Huawei), HyperOS (Xiaomi), ColorOS (Oppo/Realme), Funtouch OS / OriginOS (Vivo), One UI (Samsung), HiOS (Tecno).</string>
+    <string name="settings_oem_autostart_btn">Autostart</string>
+    <string name="settings_oem_bg_power_btn">Background power</string>
     <string name="settings_oem_battery_unrestricted_btn">Unrestricted</string>
 
     <!-- CPU Anti-Freeze Protection -->
     <string name="settings_cpu_antifreeze_title">CPU Anti-Freeze Protection</string>
     <string name="settings_cpu_antifreeze_desc">Prevents CPU deep sleep freeze while screen is locked, blocking cgroups kernel driver from suspending local proxy sockets.</string>
-    <string name="settings_cpu_antifreeze_firmware">For MagicOS 7–9 (Honor), EMUI (Huawei), HyperOS (Xiaomi), OriginOS (Vivo). Not needed on stock Android and Pixel.</string>
+    <string name="settings_cpu_antifreeze_firmware">For MagicOS 7–9 (Honor), EMUI (Huawei), HyperOS (Xiaomi), Funtouch OS / OriginOS (Vivo), HiOS (Tecno). Not needed on stock Android and Pixel.</string>
 
     <!-- Background Traffic Pulse -->
     <string name="settings_traffic_pulse_title">Background Traffic Pulse</string>
@@ -672,6 +688,32 @@ AVAILABLE PROFILES:
     <string name="donate_warning_title">Redirect to Payment Service</string>
     <string name="donate_warning_desc">You are redirecting to an external secure payment page. The default browser will open to complete the transaction.</string>
     <string name="donate_warning_do_not_ask_again">Don\'t ask again</string>
+    <string name="donate_method_crypto_title">Cryptocurrency (USDT)</string>
+    <string name="donate_method_crypto_desc">Direct USDT transfer via TON, TRON (TRC20), or Ethereum (ERC20).</string>
+    <string name="donate_crypto_network_hint">Send only USDT on the selected network.</string>
+    <string name="donate_crypto_copy_action">Copy USDT (%1$s) address</string>
+    <string name="donate_crypto_copied_short">Copied</string>
+    <string name="donate_crypto_copy_short">Copy</string>
+    <string name="home_apps_capsule">Apps · PC</string>
+    <string name="ecosystem_title">MirrlyDev Apps</string>
+    <string name="ecosystem_subtitle">PC and Android tools built on one network stack</string>
+    <string name="ecosystem_filter_all">All</string>
+    <string name="ecosystem_filter_pc">For PC</string>
+    <string name="ecosystem_filter_android">Android</string>
+    <string name="ecosystem_section_pc">FOR PC (WINDOWS)</string>
+    <string name="ecosystem_section_android">FOR ANDROID</string>
+    <string name="ecosystem_section_tools">TOOLS &amp; CORE</string>
+    <string name="ecosystem_badge_pc_hit">PC Pick</string>
+    <string name="ecosystem_action_open">Open</string>
+    <string name="ecosystem_action_send_pc">Send to PC</string>
+    <string name="ecosystem_portal_btn">MirrlyDev Portal</string>
+    <string name="ecosystem_share_chooser">Send link to PC</string>
+    <string name="ecosystem_desc_zapret">One-click YouTube, Discord, and Telegram bypass GUI for Windows (winws2).</string>
+    <string name="ecosystem_desc_proxy">Desktop Telegram proxy gateway (MTProto, SOCKS5) and WARP MASQUE VPN for Windows.</string>
+    <string name="ecosystem_desc_mirrlygram">Open-source Telegram client with built-in mirrlyengine core and offline notes.</string>
+    <string name="ecosystem_desc_mirrly">Native Android screen and audio mirroring to PC over USB and Wi-Fi QR up to 120 FPS.</string>
+    <string name="ecosystem_desc_bench">Isolated benchmark suite for proxy speed, p95/p99 latency, CPU, and battery drain.</string>
+    <string name="ecosystem_desc_engine">Cross-platform Rust proxy core (Tokio, rustls, h2) for five operating systems.</string>
     <string name="github_star_dialog_title">GitHub Repository</string>
     <string name="github_star_dialog_desc">Opens the Mirrly TG Proxy repository on GitHub. Star ratings help project visibility.</string>
     <string name="value_star_banner_title">Mirrly has been active for 1 hour</string>
@@ -2081,7 +2123,7 @@ Download latest Mirrly TG Proxy build:
     <string name="onboarding_feature_rust_desc">Native C++/Rust core without unnecessary CPU load</string>
 
     <!-- Share App Strings -->
-    <string name="share_app_text">Mirrly TG Proxy for Android — local MTProto and SOCKS5 proxy for Telegram without system VPN.\nGitHub: https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy</string>
+    <string name="share_app_text">Mirrly TG Proxy for Android — local MTProto and SOCKS5 proxy for Telegram without system VPN.\nGitHub: https://github.com/MirrlyDev/Mirrly-TG-Proxy</string>
     <string name="share_app_chooser_title">Share Mirrly TG Proxy</string>
 
     <!-- Telegram Channel Screen & Button Strings -->
@@ -2315,10 +2357,6 @@ Download latest Mirrly TG Proxy build:
     <string name="settings_tls_padding_title">TLS Record Padding Randomization</string>
     <string name="settings_tls_padding_desc">Randomized padding and splitting of TLS records to break distinctive MTProto handshake packet size signatures against DPI statistical correlation.</string>
     <string name="socks5_no_worker_error">No worker selected. Please authorize.</string>
-    <string name="notif_socks5_tile_flowseal_no_auth_title">SOCKS5 started via Flowseal CDN</string>
-    <string name="notif_socks5_tile_flowseal_no_auth_body">No Cloudflare authorization or personal workers found. Anycast CDN Flowseal uplink enabled by default.</string>
-    <string name="notif_socks5_tile_flowseal_no_worker_title">Uplink switched to Flowseal CDN</string>
-    <string name="notif_socks5_tile_flowseal_no_worker_body">No personal worker selected. SOCKS5 started via Anycast CDN Flowseal.</string>
 
     <!-- Info & Connect Footnotes -->
     <string name="tg_connect_footnote_title">Which protocol to choose?</string>
@@ -3369,10 +3407,10 @@ Download latest Mirrly TG Proxy build:
     <string name="settings_inline_doze">Requests Android battery exemption so background sockets stay alive in deep sleep.</string>
     <string name="settings_inline_battery_guard">Stops the service automatically below a chosen battery percentage or when OS Battery Saver activates.</string>
     <string name="settings_inline_power_saver">Disables live particles and UI animations to conserve battery power.</string>
-    <string name="settings_inline_watchdog">Uses a system alarm exemption to revive a killed service on Android 14 and 15.</string>
+    <string name="settings_inline_watchdog">Revives a killed service via a system alarm on Android 14 and 15 and shows an alarm icon in the status bar. Can be disabled independently of Auto-Pilot.</string>
     <string name="settings_inline_cpu_antifreeze">Holds a lightweight wakelock so aggressive vendor ROMs do not freeze sockets when the screen turns off.</string>
     <string name="settings_inline_traffic_pulse">Sends a minimal ping every 75 seconds while idle to prevent carrier NAT drops.</string>
-    <string name="settings_inline_oem_autostart">Direct shortcuts to autostart and unrestricted battery menus on Honor, Xiaomi, Huawei, and Oppo.</string>
+    <string name="settings_inline_oem_autostart">Direct shortcuts to autostart and background power menus on Vivo, Xiaomi, Honor, Oppo, Samsung, and Tecno.</string>
     <string name="settings_inline_language">Interface and settings language.</string>
     <string name="settings_inline_guides">Replay the onboarding walkthroughs for Proxy, VPN, and the AI Assistant.</string>
     <string name="settings_inline_diagnostic_report">Generates an anonymized technical report with logs and network checks for troubleshooting.</string>
@@ -3626,4 +3664,15 @@ Download latest Mirrly TG Proxy build:
     <string name="autopilot_reason_high_drain">High mA drain</string>
     <string name="autopilot_reason_drain_severe">Extreme mA drain</string>
     <string name="autopilot_dec_adaptive_qos_engaged">Thermal QoS engaged · %1$s</string>
+    <string name="autopilot_mode_label">Operation mode</string>
+    <string name="autopilot_mode_off">Off</string>
+    <string name="autopilot_mode_full">Full Auto</string>
+    <string name="autopilot_mode_rescue">Rescue</string>
+    <string name="autopilot_mode_rescue_desc">Keeps manual settings intact; intervenes only on hard chat, media, or TSPU 16 KB outages.</string>
+    <string name="autopilot_planes_label">Traffic planes</string>
+    <string name="autopilot_plane_net">Network</string>
+    <string name="autopilot_plane_chats">Chats</string>
+    <string name="autopilot_plane_media">Media</string>
+    <string name="autopilot_rescue_active">Emergency rescue: %1$s</string>
+    <string name="autopilot_rescue_recovered">Recovered</string>
 </resources>

@@ -2,6 +2,49 @@
 
 Все важные изменения проекта Mirrly TG Proxy документируются в этом файле.
 
+## [v2.1.5]
+
+Три режима Автопилота, диагностика выхода процесса и миграция на MirrlyDev.
+
+---
+## 1. Контрольные отпечатки SHA-256
+* **MTGP [2.1.5+35] [universal].apk SHA-256**: `A7BA40102DB00F7480D5593943B43C19A74D00797208171A0DEBA590BEC8C71B`
+* **MTGP [2.1.5+35] [arm64-v8a].apk SHA-256**: `A2414AC1EB135E1E298F892B644F81F0B5EFDAD61AC261F84CBE2AAB36FCC115`
+* **MTGP [2.1.5+35] [armeabi-v7a].apk SHA-256**: `69B43E315975CCF8AF47077A6FB60251DEEF7C4B921FF1DFF93BA7F90316E29C`
+* **MTGP [2.1.5+35] [x86_64].apk SHA-256**: `ABA7BBDB419E2CACFFB59307BA26D448E6EB93ADA55DEDBA8EEC105046FA3893`
+* **MTGP [2.1.5+35] [x86].apk SHA-256**: `1FCD3102AD48D43FBEF8720B67223561CE98431DBE15CCAE5A8B4D013AA98545`
+* **SHA-256 подписи (Release)**: `00:32:69:CB:70:12:DF:37:61:E7:D3:92:79:5C:C3:55:02:43:39:A4:B2:1B:3F:B5:75:A4:C9:2B:CC:DD:25:16`
+
+---
+## 2. Назначение установочных пакетов (APK)
+* **MTGP [2.1.5+35] [universal].apk**: Универсальная сборка. Содержит нативные библиотеки под все архитектуры (ARM64, ARMv7, x86, x86_64). Гарантированно подходит для любого Android-устройства. Единый основной файл для автообновлений и публикации.
+* **MTGP [2.1.5+35] [arm64-v8a].apk**: Сборка ARM64. Оптимизирована для большинства современных смартфонов и планшетов (64-битные процессоры ARM). Обладает меньшим размером.
+* **MTGP [2.1.5+35] [armeabi-v7a].apk**: Сборка ARMv7. Для старых 32-битных Android-устройств.
+* **MTGP [2.1.5+35] [x86_64].apk**: Сборка x86_64. Для 64-битных эмуляторов Android (Android Studio, LDPlayer, BlueStacks) и устройств на базах процессоров Intel/AMD.
+* **MTGP [2.1.5+35] [x86].apk**: Сборка x86. Для 32-битных эмуляторов Android x86.
+
+---
+## 3. Ключевые изменения
+### Автопилот и ядро `mirrlyengine`
+* Добавлены 3 режима работы Автопилота (`OFF`, `FULL_AUTO`, `EMERGENCY_RESCUE`) в `ProxyConfig`, `PreferencesManager`, `SettingsAutopilotTab` и `NativeProxy`.
+* Обновлены нативные библиотеки `libmirrlyengine.so` для всех 4 ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) с поддержкой `SetAutoPilotMode`, `GetAutoPilotMode`, `SetRuntimeWorkerThreads`, `SetMaxSocketBufferCeiling`, `GetEngineSettingsSchemaJson`, `GetEngineSettingsJson`, `ApplyEngineSettingsJson` и `GetStatsJson`.
+* Исправлен fallback в `NativeProxy.setAutoPilotMode`: `EMERGENCY_RESCUE` (`2`) больше не передаётся в `SetAutoPilotEnabled` как `FULL_AUTO` (`1`).
+
+### Выживаемость сервисов и VPN
+* Добавлен `ProcessExitTracker` для фиксации причин завершения процесса при диагностике фоновой работы (`DiagnosticReportGenerator`, `LogExportHelper`).
+* Расширены проверки и переходы в настройки автозапуска OEM (`OemAutostartHelper`, `AndroidManifest.xml`): добавлены пакеты `Vivo`, `iQOO`, `Samsung`, `Transsion` и `ColorOS`.
+* В `MirrlyVpnService` и `MasqueVpnService` исправлена обработка отзыва VPN-разрешения: при отсутствии разрешения сервис корректно сбрасывает флаг активности и не перезапускается в цикле.
+* Доработана логика переключения протоколов (`ProtocolSwitchManager`), воскрешения прокси (`ProxyResurrectionManager`) и политики `Socks5UplinkPolicy`.
+
+### Интерфейс, обновления и миграция на `MirrlyDev`
+* Добавлена панель экосистемы `MirrlyEcosystemSheet` со встроенными иконками приложений (`mirrly_app_*.png`).
+* Обновлены экраны поддержки (`DonationDialog`), онбординга (`OnboardingScreen`), системных настроек (`SettingsSystemTab`), обновлений (`UpdateScreen`, `UpdateDownloader`) и локализации (`values`, `values-en`, `values-fa`).
+* Адреса `UpdateChecker`, workflow `android.yml`, `README*.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `TERMS_OF_USE.md` и `.github/SECURITY.md` переведены на организацию `MirrlyDev`.
+* Добавлены и обновлены модульные тесты (`OemAutostartHelperTest`, `ProcessExitTrackerTest`, `ProtocolSwitchPolicyTest`, `WakeLockTransitionPolicyTest`, `ProxyResurrectionTest`, `MasqueAndProxyForegroundContractTest`, `Socks5UplinkPolicyTest`); все тесты `:core:test` и `:app:testReleaseUnitTest` пройдены.
+* Все 5 релизных APK прошли проверку `apksigner verify --print-certs` и выравнивания `zipalign -c -P 16 4`.
+
+---
+
 ## [v2.1.4]
 
 Полностью рабочий WARP MASQUE VPN и сетевой Автопилот.
