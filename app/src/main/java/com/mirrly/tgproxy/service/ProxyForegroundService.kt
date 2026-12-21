@@ -192,6 +192,12 @@ class ProxyForegroundService : Service() {
                             isMobile = isMobile,
                             isScreenOn = isScreenOn
                         )
+                        PreflightDiagnosticsEngine.triggerAutoPilotOnNetworkAsync(
+                            context = this@ProxyForegroundService,
+                            config = app.config,
+                            prefsManager = app.prefsManager,
+                            forceRecalibrate = false
+                        )
                     }
 
                     WorkerFailoverManager.startRecoveryWatchdogIfNeeded()

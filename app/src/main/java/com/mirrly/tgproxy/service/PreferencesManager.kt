@@ -122,6 +122,13 @@ class PreferencesManager(private val context: Context) {
             }
             commit()
         }
+        if (!prefs.getBoolean(KEY_FORCE_MOBILE_POISON_CLEANUP_V1, false)) {
+            // One-time cleanup of force_mobile_mode_enabled previously poisoned by Auto-Pilot jitter heuristic.
+            prefs.edit()
+                .putBoolean("force_mobile_mode_enabled", false)
+                .putBoolean(KEY_FORCE_MOBILE_POISON_CLEANUP_V1, true)
+                .commit()
+        }
     }
 
     private val _animationsDisabledFlow = MutableStateFlow(areAnimationsDisabled())
@@ -2537,6 +2544,7 @@ class PreferencesManager(private val context: Context) {
         private const val KEY_AUTO_PILOT_ENABLED_V1 = "auto_pilot_enabled_v1"
         private const val KEY_AUTO_PILOT_MODE_V1 = "auto_pilot_mode_v1"
         private const val KEY_AUTO_PILOT_LOCATION_ASKED_V1 = "auto_pilot_location_asked_v1"
+        private const val KEY_FORCE_MOBILE_POISON_CLEANUP_V1 = "force_mobile_poison_cleanup_v1"
         private const val KEY_SOCKS5_UPLINK_FLOWSEAL_MIGRATED_V2 = "socks5_uplink_default_flowseal_migrated_v2"
         private const val KEY_SOCKET_BUFFER_AUTOTUNE_MIGRATED = "socket_buffer_autotune_migrated_v1"
 
@@ -4008,7 +4016,7 @@ class PreferencesManager(private val context: Context) {
         editor.commit()
     }
 
-    fun isForceMobileModeEnabled(): Boolean = prefs.getBoolean("force_mobile_mode_enabled", true)
+    fun isForceMobileModeEnabled(): Boolean = prefs.getBoolean("force_mobile_mode_enabled", false)
     fun setForceMobileModeEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("force_mobile_mode_enabled", enabled).apply()
         _forceMobileModeFlow.value = enabled
@@ -4103,7 +4111,6 @@ class PreferencesManager(private val context: Context) {
             .putBoolean(KEY_SOCKS5_SAFE_MEDIA_HANDSHAKE_ENABLED, profile.socks5SafeMediaHandshake)
             .putInt(KEY_MEDIA_GATEWAY_MODE, gwMode)
             .putInt(KEY_SOCKS5_UPLINK_MODE, profile.socks5UplinkMode)
-            .putBoolean("force_mobile_mode_enabled", profile.cellularProfile)
             .putBoolean("dial_throttling_enabled", profile.dialThrottling)
             .putBoolean("is_adaptive_qos_enabled", profile.adaptiveQos)
             .putString("ip_family_preference", ipPref)
@@ -4133,7 +4140,6 @@ class PreferencesManager(private val context: Context) {
         _isSocks5SafeMediaHandshakeEnabledFlow.value = profile.socks5SafeMediaHandshake
         _mediaGatewayModeFlow.value = gwMode
         _socks5UplinkModeFlow.value = profile.socks5UplinkMode
-        _forceMobileModeFlow.value = profile.cellularProfile
         _dialThrottlingFlow.value = profile.dialThrottling
 
         try {

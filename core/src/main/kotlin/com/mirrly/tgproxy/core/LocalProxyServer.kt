@@ -1178,6 +1178,15 @@ class LocalProxyServer(val config: ProxyConfig = ProxyConfig()) {
         val gen = nextGeneration()
         setNetworkInterface(isMobile, isScreenOn)
         resumeNetworkMonitoring()
+        if (isNativeRunning) {
+            try {
+                // Non-destructive handover: refresh stale idle warm pools and clear backoff
+                // without killing active established streams or wiping DoH/balancer state.
+                NativeProxy.softHandoverReconnect()
+            } catch (t: Throwable) {
+                AppLogger.w("LocalProxyServer", "Failed to run softHandoverReconnect on handover: ${t.message}")
+            }
+        }
         try {
             HappyEyeballsEngine.setNetworkGeneration(gen)
             HappyEyeballsEngine.clearRating()

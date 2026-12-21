@@ -22,11 +22,16 @@ import android.content.Context
 import com.mirrly.tgproxy.core.AppLogger
 import com.mirrly.tgproxy.core.ProxyConfig
 import com.mirrly.tgproxy.core.UplinkMode
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 import com.mirrly.tgproxy.R
 import kotlinx.coroutines.delay
@@ -80,11 +85,103 @@ object PreflightDiagnosticsEngine {
     private val _autoPilotStatus = MutableStateFlow<com.mirrly.tgproxy.core.AutoPilotCalibrationStatus?>(null)
     val autoPilotStatus: StateFlow<com.mirrly.tgproxy.core.AutoPilotCalibrationStatus?> = _autoPilotStatus.asStateFlow()
 
+    private val autoPilotScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val autoPilotSeq = AtomicLong(0L)
+    @Volatile
+    private var autoPilotJob: Job? = null
+
     fun refreshAutoPilotStatus() {
         _autoPilotStatus.value = com.mirrly.tgproxy.core.NativeProxy.getAutoCalibrationStatus()
     }
 
+    /**
+     * Runs Auto-Pilot calibration asynchronously so local proxy listeners bind with 0 ms delay
+     * and confirmed network handovers re-use cached profiles or re-calibrate in the background.
+     */
+    fun triggerAutoPilotOnNetworkAsync(
+        context: Context,
+        config: ProxyConfig,
+        prefsManager: PreferencesManager,
+        forceRecalibrate: Boolean = false
+    ) {
+        val apMode = prefsManager.getAutoPilotMode()
+        if (apMode != 1) {
+            autoPilotSeq.incrementAndGet()
+            autoPilotJob?.cancel()
+            autoPilotJob = autoPilotScope.launch {
+                com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(apMode)
+            }
+            return
+        }
+        val appCtx = context.applicationContext
+        val seq = autoPilotSeq.incrementAndGet()
+        autoPilotJob?.cancel()
+        autoPilotJob = autoPilotScope.launch {
+            try {
+                com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(apMode)
+                val workerDomain = config.getEffectiveCfDomain()
+                com.mirrly.tgproxy.core.NativeProxy.setCfProxyCacheDir(appCtx.cacheDir.absolutePath)
+                com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(1)
+                val workerDomForProbe = if (config.isSocks5Mode) {
+                    if (config.socks5UplinkMode == 1) "" else workerDomain
+                } else if (config.useWorkerMtproto && workerDomain.isNotBlank()) {
+                    workerDomain
+                } else {
+                    ""
+                }
+                com.mirrly.tgproxy.core.NativeProxy.setCfProxyConfig(
+                    enabled = config.cfProxyEnabled || workerDomForProbe.isNotBlank(),
+                    userDomain = workerDomForProbe
+                )
+                val netId = NetworkIdentityResolver.resolve(appCtx)
+                val localMode = if (config.isSocks5Mode) "socks5" else "mtproto"
+                val rc = com.mirrly.tgproxy.core.NativeProxy.startAutoCalibration(
+                    networkKey = netId.key,
+                    localMode = localMode,
+                    forceRecalibrate = forceRecalibrate,
+                    timeoutMs = 45_000
+                )
+                var latest = com.mirrly.tgproxy.core.NativeProxy.getAutoCalibrationStatus()
+                if (autoPilotSeq.get() != seq) return@launch
+                _autoPilotStatus.value = latest
+                if (rc == 0) {
+                    val deadline = System.currentTimeMillis() + 46_000L
+                    while (System.currentTimeMillis() < deadline) {
+                        if (autoPilotSeq.get() != seq || prefsManager.getAutoPilotMode() != 1) {
+                            return@launch
+                        }
+                        latest = com.mirrly.tgproxy.core.NativeProxy.getAutoCalibrationStatus()
+                        _autoPilotStatus.value = latest
+                        if (latest == null || !latest.isRunning) {
+                            break
+                        }
+                        delay(250)
+                    }
+                }
+                if (autoPilotSeq.get() != seq || prefsManager.getAutoPilotMode() != 1) {
+                    return@launch
+                }
+                latest?.appliedProfile?.let { calibrated ->
+                    val state = latest.state
+                    if (state == "completed" || state == "cached_ready" || state == "timed_out_partial_started") {
+                        prefsManager.syncFromAutoPilotProfile(calibrated)
+                        if (state != "cached_ready" && calibrated.diagnosisCode != "OFFLINE") {
+                            com.mirrly.tgproxy.core.NativeProxy.warmupWsPool()
+                        }
+                    }
+                }
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                AppLogger.w(TAG, "Auto-Pilot background calibration skipped: ${t.message}")
+            }
+        }
+    }
+
     fun reset() {
+        autoPilotSeq.incrementAndGet()
+        autoPilotJob?.cancel()
+        autoPilotJob = null
         _preflightStage.value = PreflightStage.IDLE
         _preflightStatusMessage.value = ""
         _warmPoolStatus.value = null
@@ -106,54 +203,8 @@ object PreflightDiagnosticsEngine {
 
         val apMode = prefsManager.getAutoPilotMode()
         com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(apMode)
-        // Фаза 0: Умный автопилот (если включён Full Auto и запуск не в режиме аварийного деградированного старта)
-        if (apMode == 1 && !isDegraded) {
-            try {
-                com.mirrly.tgproxy.core.NativeProxy.setCfProxyCacheDir(context.cacheDir.absolutePath)
-                com.mirrly.tgproxy.core.NativeProxy.setAutoPilotMode(1)
-                val workerDomForProbe = if (config.isSocks5Mode) {
-                    if (config.socks5UplinkMode == 1) "" else workerDomain
-                } else if (config.useWorkerMtproto && workerDomain.isNotBlank()) {
-                    workerDomain
-                } else {
-                    ""
-                }
-                com.mirrly.tgproxy.core.NativeProxy.setCfProxyConfig(
-                    enabled = config.cfProxyEnabled || workerDomForProbe.isNotBlank(),
-                    userDomain = workerDomForProbe
-                )
-                val netId = NetworkIdentityResolver.resolve(context)
-                val localMode = if (config.isSocks5Mode) "socks5" else "mtproto"
-                val rc = com.mirrly.tgproxy.core.NativeProxy.startAutoCalibration(
-                    networkKey = netId.key,
-                    localMode = localMode,
-                    forceRecalibrate = false,
-                    timeoutMs = 45_000
-                )
-                var latest = com.mirrly.tgproxy.core.NativeProxy.getAutoCalibrationStatus()
-                _autoPilotStatus.value = latest
-                if (rc == 0) {
-                    _preflightStage.value = PreflightStage.PHASE_0_AUTOPILOT
-                    val deadline = System.currentTimeMillis() + 46_000L
-                    while (System.currentTimeMillis() < deadline) {
-                        latest = com.mirrly.tgproxy.core.NativeProxy.getAutoCalibrationStatus()
-                        _autoPilotStatus.value = latest
-                        if (latest == null || !latest.isRunning) {
-                            break
-                        }
-                        _preflightStatusMessage.value = "Калибровка сети · ${latest.progressPercent}%"
-                        delay(150)
-                    }
-                }
-                latest?.appliedProfile?.let { calibrated ->
-                    prefsManager.syncFromAutoPilotProfile(calibrated)
-                }
-            } catch (t: Throwable) {
-                AppLogger.w(TAG, "Auto-Pilot calibration skipped due to error: ${t.message}")
-            }
-        }
 
-        // Фаза 1: Запуск локального слушателя SOCKS5
+        // Фаза 1: Немедленный запуск локального слушателя SOCKS5 / MTProto без ожидания калибровки
         _preflightStage.value = PreflightStage.PHASE_1_START_SERVER
         _preflightStatusMessage.value = "Запуск локального сервиса (${config.bindHost}:${config.activePort})"
         AppLogger.i(TAG, "Фаза 1/3: Запуск локального сервиса...")
@@ -173,6 +224,10 @@ object PreflightDiagnosticsEngine {
                     selectedRouteSummary = "Server startup failed"
                 )
             }
+        }
+        // Автопилот запускается асинхронно после бинда порта, не блокируя первые соединения до 46 с
+        if (apMode == 1 && !isDegraded) {
+            triggerAutoPilotOnNetworkAsync(context, config, prefsManager, forceRecalibrate = false)
         }
         delay(60)
 

@@ -68,4 +68,29 @@ class AutoPilotPolicyTest {
         assertEquals("", NetworkIdentityResolver.sanitizeWifiToken("02:00:00:00:00:00"))
         assertEquals("CafeNet", NetworkIdentityResolver.sanitizeWifiToken("\"CafeNet\""))
     }
+
+    @Test
+    fun preferencesManagerDoesNotPersistCellularProfileHeuristicOrDefaultTrue() {
+        val src = java.io.File("src/main/java/com/mirrly/tgproxy/service/PreferencesManager.kt").readText()
+        assertTrue(
+            "isForceMobileModeEnabled must default to false",
+            src.contains("fun isForceMobileModeEnabled(): Boolean = prefs.getBoolean(\"force_mobile_mode_enabled\", false)")
+        )
+        assertFalse(
+            "syncFromAutoPilotProfile must not overwrite force_mobile_mode_enabled from heuristic cellularProfile",
+            src.contains(".putBoolean(\"force_mobile_mode_enabled\", profile.cellularProfile)")
+        )
+        assertFalse(
+            "syncFromAutoPilotProfile must not emit profile.cellularProfile into _forceMobileModeFlow",
+            src.contains("_forceMobileModeFlow.value = profile.cellularProfile")
+        )
+    }
+
+    @Test
+    fun handoverTriggersSoftReconnectAndBackgroundAutoPilot() {
+        val localSrc = java.io.File("../core/src/main/kotlin/com/mirrly/tgproxy/core/LocalProxyServer.kt").readText()
+        val svcSrc = java.io.File("src/main/java/com/mirrly/tgproxy/service/ProxyForegroundService.kt").readText()
+        assertTrue(localSrc.contains("NativeProxy.softHandoverReconnect()"))
+        assertTrue(svcSrc.contains("PreflightDiagnosticsEngine.triggerAutoPilotOnNetworkAsync("))
+    }
 }

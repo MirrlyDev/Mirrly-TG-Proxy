@@ -156,4 +156,12 @@ class PreflightDiagnosticsTest {
         val fallback = PredictivePreWarmManager.getNextFallbackWorker("cust-1", listOf(custom, dev1, dev2))
         assertEquals("dev_default", fallback?.id)
     }
+
+    @Test
+    fun testNonBlockingPreflightStartsServerBeforeAutoPilotFinishes() {
+        val src = java.io.File("src/main/java/com/mirrly/tgproxy/service/PreflightDiagnosticsEngine.kt").readText()
+        val serverStartIdx = src.indexOf("val started = serverStarter()")
+        val apAsyncIdx = src.indexOf("triggerAutoPilotOnNetworkAsync(context, config, prefsManager")
+        assertTrue("Expected serverStarter() before async Auto-Pilot launch", serverStartIdx in 0 until apAsyncIdx)
+    }
 }

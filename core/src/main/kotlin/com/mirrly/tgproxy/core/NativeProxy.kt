@@ -36,6 +36,7 @@ interface ProxyLibrary : Library {
     fun StartSocks5Proxy(host: String, port: Int, verbose: Int): Int
     fun StopProxy(): Int
     fun ResetNetworkSockets()
+    fun SoftHandoverReconnect()
     fun EmergencyKillAllSockets()
     fun SetPoolSize(size: Int): Int
     fun SetTcpNoDelay(enabled: Int)
@@ -594,6 +595,17 @@ object NativeProxy {
             ProxyLibrary.INSTANCE.ResetNetworkSockets()
         } catch (t: Throwable) {
             AppLogger.e("NativeProxy", "Сбой вызова FFI [resetNetworkSockets]: ${t.message}", t)
+        }
+    }
+
+    fun softHandoverReconnect() {
+        if (!isStarted) return
+        try {
+            ProxyLibrary.INSTANCE.SoftHandoverReconnect()
+        } catch (_: UnsatisfiedLinkError) {
+            AppLogger.w("NativeProxy", "FFI [SoftHandoverReconnect] не доступен в текущей сборке libmirrlyengine.so")
+        } catch (t: Throwable) {
+            AppLogger.w("NativeProxy", "Сбой вызова FFI [SoftHandoverReconnect]: ${t.message}")
         }
     }
 

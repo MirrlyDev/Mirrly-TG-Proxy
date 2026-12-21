@@ -19,7 +19,7 @@
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers_&_WARP-1E293B?logo=cloudflare&logoColor=F38020)](https://workers.cloudflare.com)
 [![NDK](https://img.shields.io/badge/NDK-Rust_&_C++-1E293B?logo=cplusplus&logoColor=00599C)](https://developer.android.com/ndk)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v2.1.5-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.1.6-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
 [![Language](https://img.shields.io/badge/Язык-RU_%7C_EN_%7C_FA-1E293B?logo=translate&logoColor=26A5E4)](#7-интерфейс-приложения)
 [![Genesis](https://img.shields.io/badge/Генезис-27.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/MirrlyDev/Mirrly-TG-Proxy/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
@@ -546,6 +546,7 @@ chmod +x tools/build/build_native.sh
 | **`v2.1.3`** | Персонализация и диагностика | Выбор иконки приложения (8 пресетов и Android 13+ monochrome), детектор конфликта портов с определением приложения, чёрный AMOLED-фон по умолчанию с миграцией обоев, обновлённый онбординг защиты фона, глобальное отключение вибрации и надёжный запуск `SOCKS5` с быстрой плитки. |
 | **`v2.1.4`** | Рабочий VPN и Автопилот | 4-фазный сетевой Автопилот с отпечатком сети, калибровкой IPv4/IPv6, TLS/DPI, `DC1`–`DC5`, медиа и журналом решений; полностью рабочий WARP MASQUE VPN (`libmasquevpn.so`) со Smart DNS, игровым контуром, правилами DNS по сайтам/играм и пресетами Split Tunneling; выделение `mirrlyvpn`, совместимость прокси с внешним системным VPN, маршрутизация Flowseal по DC, Media Rescue, тепловой/токовый `QoS`, миграция дефолтов сети, восстановление воркеров, перенос `AiKeyManager` на `AndroidKeyStore` и исправления `#61`–`#64`. |
 | **`v2.1.5`** | 3 режима Автопилота, выживаемость и `MirrlyDev` | Режимы Автопилота (`OFF`, `FULL_AUTO`, `EMERGENCY_RESCUE`), обновлённый `libmirrlyengine.so` (4 ABI) с `SetAutoPilotMode`, `GetEngineSettingsSchemaJson`, `ApplyEngineSettingsJson` и `GetStatsJson`, исправленный fallback `setAutoPilotMode`, `ProcessExitTracker` для отслеживания причин завершения процесса, расширенные правила автозапуска OEM (`Samsung`, `Vivo`, `iQOO`, `Transsion`, `ColorOS`), корректная остановка при отзыве VPN-разрешения, панель экосистемы `MirrlyEcosystemSheet` с иконками приложений, обновлённый экран поддержки/доната, онбординг и перевод всех ссылок на организацию `MirrlyDev`. |
+| **`v2.1.6`** | Мягкий handover и `mirrlyengine v6.1.0` | Мягкое переподключение `SoftHandoverReconnect` при смене сети без разрыва активных сессий, неблокирующий старт прокси в `PreflightDiagnosticsEngine` с асинхронной калибровкой Автопилота, обновление `libmirrlyengine.so` до `v6.1.0` (4 ABI, схема кэша Автопилота `v3`, идемпотентный `SetCfProxyConfig`), удаление залипания `force_mobile_mode_enabled` с однократной миграцией и прогрев `WsPool` после калибровки. |
 
 ---
 

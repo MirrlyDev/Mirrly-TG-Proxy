@@ -2,6 +2,46 @@
 
 Все важные изменения проекта Mirrly TG Proxy документируются в этом файле.
 
+## [v2.1.6]
+
+Мягкий handover сети, асинхронный автопилот и mirrlyengine v6.1.0.
+
+---
+## 1. Контрольные отпечатки SHA-256
+* **MTGP [2.1.6+36] [universal].apk SHA-256**: `AE6F8DF9CF0EDAE0F678095F107755930D65460D8EBED07D390A4A76447F21AC`
+* **MTGP [2.1.6+36] [arm64-v8a].apk SHA-256**: `7EE56A8335E8DEF06EB5C9F140F9AC370654891C32E58FC30C92C8F60686FB74`
+* **MTGP [2.1.6+36] [armeabi-v7a].apk SHA-256**: `86DFAA19060C3B485A0481209B49CBDA63EE5B8AC7C97EA137ABFA75A2B31A2F`
+* **MTGP [2.1.6+36] [x86_64].apk SHA-256**: `8C9C86E87AEFC3A7F9D6F004C0F4D096AF5D96155A825829C41FF7FB40C1ED21`
+* **MTGP [2.1.6+36] [x86].apk SHA-256**: `3F164C356E49A24ACCDDE8DCFA38D75BD55EE05DD05EF128192A23FB367765CA`
+* **SHA-256 подписи (Release)**: `00:32:69:CB:70:12:DF:37:61:E7:D3:92:79:5C:C3:55:02:43:39:A4:B2:1B:3F:B5:75:A4:C9:2B:CC:DD:25:16`
+
+---
+## 2. Назначение установочных пакетов (APK)
+* **MTGP [2.1.6+36] [universal].apk**: Универсальная сборка. Содержит нативные библиотеки под все архитектуры (ARM64, ARMv7, x86, x86_64). Гарантированно подходит для любого Android-устройства. Единый основной файл для автообновлений и публикации.
+* **MTGP [2.1.6+36] [arm64-v8a].apk**: Сборка ARM64. Оптимизирована для большинства современных смартфонов и планшетов (64-битные процессоры ARM). Обладает меньшим размером.
+* **MTGP [2.1.6+36] [armeabi-v7a].apk**: Сборка ARMv7. Для старых 32-битных Android-устройств.
+* **MTGP [2.1.6+36] [x86_64].apk**: Сборка x86_64. Для 64-битных эмуляторов Android (Android Studio, LDPlayer, BlueStacks) и устройств на базах процессоров Intel/AMD.
+* **MTGP [2.1.6+36] [x86].apk**: Сборка x86. Для 32-битных эмуляторов Android x86.
+
+---
+## 3. Ключевые изменения
+### Мягкий handover и переподключение при смене сети
+* В `NativeProxy` (`ProxyLibrary`) добавлена привязка `SoftHandoverReconnect()` с безопасным fallback при `UnsatisfiedLinkError`.
+* В `LocalProxyServer.handleNetworkChanged()` при смене сети вызывается `NativeProxy.softHandoverReconnect()` вместо разрушительного сброса активных сессий.
+* В `ProxyForegroundService` при переходе сети (`!isInitial`) запускается фоновая перепроверка Автопилота через `PreflightDiagnosticsEngine.triggerAutoPilotOnNetworkAsync(..., forceRecalibrate = false)`.
+
+### Автопилот и ядро `mirrlyengine v6.1.0`
+* В `PreflightDiagnosticsEngine.runPreflight()` старт локального прокси (`PHASE_1_START_SERVER`) больше не блокируется калибровкой Автопилота; калибровка выполняется асинхронно в `autoPilotScope` (включая вызов `NativeProxy.setAutoPilotMode` вне Main-потока).
+* Профиль Автопилота применяется только для терминальных состояний (`completed`, `cached_ready`, `timed_out_partial_started`), а после свежей онлайн-калибровки (`state != "cached_ready"` и `diagnosisCode != "OFFLINE"`) выполняется `NativeProxy.warmupWsPool()`.
+* В `PreferencesManager` убрана запись эвристики `cellular_profile` в `force_mobile_mode_enabled`, значение по умолчанию исправлено на `false`, добавлена однократная миграция очистки `force_mobile_poison_cleanup_v1`.
+* Библиотеки `libmirrlyengine.so` для всех 4 ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) обновлены до `v6.1.0` (`SoftHandoverReconnect`, идемпотентный `SetCfProxyConfig`, кэш Автопилота схемы `v3`, сброс залипания `congested` на Wi-Fi).
+
+### Проверки
+* Добавлены модульные тесты в `PreflightDiagnosticsTest` и `AutoPilotPolicyTest`; все тесты `:core:test` и `:app:testReleaseUnitTest` пройдены.
+* Все 5 релизных APK подписаны ключом релиза (`00:32:69:CB:70:12:DF:37:61:E7:D3:92:79:5C:C3:55:02:43:39:A4:B2:1B:3F:B5:75:A4:C9:2B:CC:DD:25:16`) и прошли `apksigner verify --print-certs` и `zipalign -c -P 16 4`.
+
+---
+
 ## [v2.1.5]
 
 Три режима Автопилота, диагностика выхода процесса и миграция на MirrlyDev.
