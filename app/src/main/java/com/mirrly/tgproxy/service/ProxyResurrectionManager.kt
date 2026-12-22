@@ -183,12 +183,12 @@ object ProxyResurrectionManager {
         }
 
         val isProxyAlive = !isProxyActive || app.proxyServer.isRunning
-        val isVpnRunning = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.isRunning else MirrlyVpnService.isRunning
-        val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.prepare(context) else MirrlyVpnService.prepare(context)
+        val isVpnRunning = isAnyOurVpnRunning()
+        val hasVpnPermission = hasSafeVpnPermission(context)
         val externalVpnActive = isExternalSystemVpnActive(context, isVpnRunning)
         val suppressVpn = isVpnActive && shouldSuppressVpnForExternalOwner(
             isOurVpnRunning = isVpnRunning,
-            hasVpnPermission = (vpnPrep == null),
+            hasVpnPermission = hasVpnPermission,
             hasActiveVpnTransport = externalVpnActive
         )
         if (suppressVpn) {
@@ -414,16 +414,16 @@ object ProxyResurrectionManager {
         val isProxyActive = prefsManager.isProxyActive()
         val isServerRunning = app.proxyServer.isRunning
         val isVpnActive = prefsManager.isVpnModeEnabled()
-        val isVpnRunning = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.isRunning else MirrlyVpnService.isRunning
-        val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) MasqueVpnService.prepare(context) else MirrlyVpnService.prepare(context)
+        val isVpnRunning = isAnyOurVpnRunning()
+        val hasVpnPermission = hasSafeVpnPermission(context)
         val externalVpnActive = isExternalSystemVpnActive(context, isVpnRunning)
         val suppressVpn = isVpnActive && shouldSuppressVpnForExternalOwner(
             isOurVpnRunning = isVpnRunning,
-            hasVpnPermission = (vpnPrep == null),
+            hasVpnPermission = hasVpnPermission,
             hasActiveVpnTransport = externalVpnActive
         )
         if (suppressVpn) {
-            AppLogger.w(TAG, "resurrectIfNeeded (source=$reason): clearing stale vpn_mode_enabled (permMissing=${vpnPrep != null}, externalVpn=$externalVpnActive)")
+            AppLogger.w(TAG, "resurrectIfNeeded (source=$reason): clearing stale vpn_mode_enabled (permMissing=${!hasVpnPermission}, externalVpn=$externalVpnActive)")
             prefsManager.setVpnModeEnabled(false)
             cancelIfNoActiveServices(context)
         }
@@ -433,7 +433,7 @@ object ProxyResurrectionManager {
             isVpnActiveInPrefs = isVpnActive && !suppressVpn,
             isProxyRunning = isServerRunning,
             isVpnRunning = isVpnRunning,
-            hasVpnPermission = (vpnPrep == null && !externalVpnActive)
+            hasVpnPermission = (hasVpnPermission && !externalVpnActive)
         )
 
         AppLogger.i(
@@ -487,6 +487,35 @@ object ProxyResurrectionManager {
         }
     }
 
+    fun isAnyOurVpnRunning(): Boolean =
+        MasqueVpnService.isRunning || MirrlyVpnService.isRunning
+
+    fun hasSafeVpnPermission(context: Context): Boolean = try {
+        android.net.VpnService.prepare(context) == null
+    } catch (_: Throwable) {
+        false
+    }
+
+    internal fun shouldBlockVpnStart(
+        isAlreadyActive: Boolean,
+        hasVpnPermission: Boolean,
+        hasExternalVpn: Boolean,
+        userConfirmedReplace: Boolean
+    ): Boolean {
+        if (isAlreadyActive) return false
+        if (!hasVpnPermission) return true
+        return hasExternalVpn && !userConfirmedReplace
+    }
+
+    internal fun hasExternalVpnTransport(
+        isOurVpnRunning: Boolean,
+        activeNetworkHasVpn: Boolean,
+        anyNetworkHasVpn: Boolean
+    ): Boolean {
+        if (isOurVpnRunning) return false
+        return activeNetworkHasVpn || anyNetworkHasVpn
+    }
+
     internal fun shouldSuppressVpnForExternalOwner(
         isOurVpnRunning: Boolean,
         hasVpnPermission: Boolean,
@@ -504,9 +533,25 @@ object ProxyResurrectionManager {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return false
-            val active = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(active) ?: return false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val activeHasVpn = cm.activeNetwork
+                ?.let { cm.getNetworkCapabilities(it) }
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            var anyHasVpn = false
+            if (!activeHasVpn) {
+                @Suppress("DEPRECATION")
+                for (network in cm.allNetworks) {
+                    val caps = cm.getNetworkCapabilities(network) ?: continue
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        anyHasVpn = true
+                        break
+                    }
+                }
+            }
+            hasExternalVpnTransport(
+                isOurVpnRunning = false,
+                activeNetworkHasVpn = activeHasVpn,
+                anyNetworkHasVpn = anyHasVpn
+            )
         } catch (_: Throwable) {
             false
         }
@@ -552,27 +597,19 @@ object ProxyResurrectionManager {
         }
 
         val isProxyRunning = app.proxyServer.isRunning
-        val isVpnRunning = if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
-            MasqueVpnService.isRunning
-        } else {
-            MirrlyVpnService.isRunning
-        }
+        val isVpnRunning = isAnyOurVpnRunning()
         val isSocks5WorkerMissing = app.config.isSocks5WorkerMissing(
             prefsManager.getActiveWorker(com.mirrly.tgproxy.core.ProxyMode.SOCKS5).domain
         )
-        val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
-            MasqueVpnService.prepare(context)
-        } else {
-            MirrlyVpnService.prepare(context)
-        }
+        val hasVpnPermission = hasSafeVpnPermission(context)
         val externalVpnActive = isExternalSystemVpnActive(context, isVpnRunning)
         val suppressVpn = prefsManager.isVpnModeEnabled() && shouldSuppressVpnForExternalOwner(
             isOurVpnRunning = isVpnRunning,
-            hasVpnPermission = (vpnPrep == null),
+            hasVpnPermission = hasVpnPermission,
             hasActiveVpnTransport = externalVpnActive
         )
         if (suppressVpn) {
-            AppLogger.w(TAG, "Clearing stale vpn_mode_enabled on app start (permMissing=${vpnPrep != null}, externalVpn=$externalVpnActive)")
+            AppLogger.w(TAG, "Clearing stale vpn_mode_enabled on app start (permMissing=${!hasVpnPermission}, externalVpn=$externalVpnActive)")
             prefsManager.setVpnModeEnabled(false)
         }
 
@@ -583,7 +620,7 @@ object ProxyResurrectionManager {
             isAlreadyRunning = isProxyRunning,
             alreadyRequestedByAutostart = skipProxy
         )
-        val recoverVpn = !suppressVpn && (vpnPrep == null) && shouldRecoverInterruptedFlag(
+        val recoverVpn = !suppressVpn && hasVpnPermission && !externalVpnActive && shouldRecoverInterruptedFlag(
             isMarkedActive = prefsManager.isVpnModeEnabled(),
             savedBootCount = prefsManager.getVpnActiveBootCount(),
             currentBootCount = currentBoot,

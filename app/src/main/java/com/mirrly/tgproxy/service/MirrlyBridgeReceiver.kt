@@ -101,18 +101,24 @@ class MirrlyBridgeReceiver : BroadcastReceiver() {
                             if (MasqueVpnService.isRunning) {
                                 MasqueVpnService.stop(context)
                             } else {
+                                val externalVpn = ProxyResurrectionManager.isExternalSystemVpnActive(context, isOurVpnRunning = false)
                                 val prep = MasqueVpnService.prepare(context)
-                                if (prep == null) {
-                                    MasqueVpnService.start(context)
+                                if (prep == null && !externalVpn) {
+                                    MasqueVpnService.start(context, userConfirmedReplace = false)
+                                } else {
+                                    AppLogger.w(TAG, "Bridge CMD_TOGGLE_VPN skipped: external VPN active or permission required (external=$externalVpn)")
                                 }
                             }
                         } else {
                             if (MirrlyVpnService.isRunning) {
                                 MirrlyVpnService.stop(context)
                             } else {
+                                val externalVpn = ProxyResurrectionManager.isExternalSystemVpnActive(context, isOurVpnRunning = false)
                                 val prep = MirrlyVpnService.prepare(context)
-                                if (prep == null) {
-                                    MirrlyVpnService.start(context)
+                                if (prep == null && !externalVpn) {
+                                    MirrlyVpnService.start(context, userConfirmedReplace = false)
+                                } else {
+                                    AppLogger.w(TAG, "Bridge CMD_TOGGLE_VPN skipped: external VPN active or permission required (external=$externalVpn)")
                                 }
                             }
                         }

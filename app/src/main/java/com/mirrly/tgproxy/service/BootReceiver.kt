@@ -48,13 +48,11 @@ class BootReceiver : BroadcastReceiver() {
             val isSocks5WorkerMissing = config.isSocks5WorkerMissing(
                 prefsManager.getActiveWorker(ProxyMode.SOCKS5).domain
             )
-            val vpnPrep = if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
-                MasqueVpnService.prepare(context)
-            } else {
-                MirrlyVpnService.prepare(context)
-            }
-
-            val externalVpnActive = ProxyResurrectionManager.isExternalSystemVpnActive(context, isOurVpnRunning = false)
+            val hasVpnPermission = ProxyResurrectionManager.hasSafeVpnPermission(context)
+            val externalVpnActive = ProxyResurrectionManager.isExternalSystemVpnActive(
+                context,
+                isOurVpnRunning = ProxyResurrectionManager.isAnyOurVpnRunning()
+            )
 
             val plan = AutostartPolicy.evaluateStartup(
                 proxyAutostartEnabled = config.autostartOnBoot,
@@ -62,7 +60,7 @@ class BootReceiver : BroadcastReceiver() {
                 isProxyRunning = false,
                 isVpnRunning = false,
                 isSocks5WorkerMissing = isSocks5WorkerMissing,
-                hasVpnPermission = (vpnPrep == null && !externalVpnActive)
+                hasVpnPermission = (hasVpnPermission && !externalVpnActive)
             )
 
             if (plan.socks5WorkerMissing) {

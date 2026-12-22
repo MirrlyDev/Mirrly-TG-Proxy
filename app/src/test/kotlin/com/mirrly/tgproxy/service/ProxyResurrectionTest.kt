@@ -180,4 +180,89 @@ class ProxyResurrectionTest {
             )
         )
     }
+
+    @Test
+    fun testHasExternalVpnTransportDetectsSplitTunneledVpn() {
+        // Our own VPN is running -> never report as external
+        assertFalse(
+            ProxyResurrectionManager.hasExternalVpnTransport(
+                isOurVpnRunning = true,
+                activeNetworkHasVpn = true,
+                anyNetworkHasVpn = true
+            )
+        )
+        // Split-tunneled VPN (e.g. Amnezia excluding Mirrly): activeNetwork is Wi-Fi/LTE, allNetworks has VPN
+        assertTrue(
+            ProxyResurrectionManager.hasExternalVpnTransport(
+                isOurVpnRunning = false,
+                activeNetworkHasVpn = false,
+                anyNetworkHasVpn = true
+            )
+        )
+        // Full-tunnel external VPN
+        assertTrue(
+            ProxyResurrectionManager.hasExternalVpnTransport(
+                isOurVpnRunning = false,
+                activeNetworkHasVpn = true,
+                anyNetworkHasVpn = false
+            )
+        )
+        // No VPN networks anywhere
+        assertFalse(
+            ProxyResurrectionManager.hasExternalVpnTransport(
+                isOurVpnRunning = false,
+                activeNetworkHasVpn = false,
+                anyNetworkHasVpn = false
+            )
+        )
+    }
+
+    @Test
+    fun testShouldBlockVpnStartRequiresUserConfirmationOverExternalVpn() {
+        // Already active -> never block
+        assertFalse(
+            ProxyResurrectionManager.shouldBlockVpnStart(
+                isAlreadyActive = true,
+                hasVpnPermission = false,
+                hasExternalVpn = true,
+                userConfirmedReplace = false
+            )
+        )
+        // Missing permission -> always block even if confirmed
+        assertTrue(
+            ProxyResurrectionManager.shouldBlockVpnStart(
+                isAlreadyActive = false,
+                hasVpnPermission = false,
+                hasExternalVpn = false,
+                userConfirmedReplace = true
+            )
+        )
+        // External VPN active without user confirmation -> block
+        assertTrue(
+            ProxyResurrectionManager.shouldBlockVpnStart(
+                isAlreadyActive = false,
+                hasVpnPermission = true,
+                hasExternalVpn = true,
+                userConfirmedReplace = false
+            )
+        )
+        // External VPN active WITH explicit user confirmation -> allow
+        assertFalse(
+            ProxyResurrectionManager.shouldBlockVpnStart(
+                isAlreadyActive = false,
+                hasVpnPermission = true,
+                hasExternalVpn = true,
+                userConfirmedReplace = true
+            )
+        )
+        // No external VPN and permission granted -> allow without extra confirmation
+        assertFalse(
+            ProxyResurrectionManager.shouldBlockVpnStart(
+                isAlreadyActive = false,
+                hasVpnPermission = true,
+                hasExternalVpn = false,
+                userConfirmedReplace = false
+            )
+        )
+    }
 }

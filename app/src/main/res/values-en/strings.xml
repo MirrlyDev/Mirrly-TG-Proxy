@@ -1318,10 +1318,10 @@ Traffic routes directly between the device and Telegram data centers with no int
     <string name="update_downloading_reinstall">Downloading reinstall package...</string>
     <string name="update_eta_seconds">~%1$d sec</string>
     <string name="update_eta_mins_secs">~%1$d min %2$d sec</string>
-    <string name="update_verifying_signature">Verifying SHA-256 fingerprint and signature...</string>
+    <string name="update_verifying_signature">Checking APK and digital signature...</string>
     <string name="update_download_error">Download error</string>
     <string name="update_btn_download_browser">Download in browser</string>
-    <string name="update_verified_success">File verified (SHA-256 OK)</string>
+    <string name="update_verified_success">APK ready to install</string>
     <string name="update_install_cta_hint">Tap the button below to start Android package installation.</string>
     <string name="update_btn_download_install">Download &amp; install %1$s (v%2$s)</string>
     <string name="update_btn_reinstall">Reinstall %1$s (v%2$s)</string>
@@ -2085,11 +2085,17 @@ Download latest Mirrly TG Proxy build:
     <string name="schedule_disabled">Schedule disabled</string>
     <string name="update_err_http">HTTP download error %1$d</string>
     <string name="update_err_empty_response">Empty server response</string>
-    <string name="update_err_size_limit">Update file size exceeds allowable limit (max 100 MB)</string>
-    <string name="update_err_size_limit_stopped">File size limit exceeded (>100 MB). Download stopped.</string>
-    <string name="update_err_sha_mismatch">File integrity error: SHA-256 does not match official release!</string>
+    <string name="update_err_size_limit">Update file size exceeds allowable limit (max 150 MB)</string>
+    <string name="update_err_size_limit_stopped">File size limit exceeded (>150 MB). Download stopped.</string>
+    <string name="update_err_incomplete_download">Download interrupted: file is incomplete. Please try again.</string>
+    <string name="update_err_sha_mismatch">File integrity error: SHA-256 does not match GitHub release digest.</string>
     <string name="update_err_corrupt_apk">Corrupted file: archive is not a valid Android APK</string>
-    <string name="update_err_signature_mismatch">Security error: APK digital signature does not match official developer key!</string>
+    <string name="update_err_package_mismatch">Downloaded APK has a different package ID and cannot replace this app.</string>
+    <string name="update_err_downgrade">Downloaded APK is older than the currently installed version.</string>
+    <string name="update_err_signature_conflict">Installed build uses a different signing key. Uninstall it before installing the official build.</string>
+    <string name="update_err_signature_mismatch">Security error: APK digital signature does not match the official developer key.</string>
+    <string name="update_err_launch_installer">Could not open Android package installer. Try downloading via browser.</string>
+    <string name="update_btn_preparing">Preparing...</string>
     <string name="update_err_dns_blocked">DNS error (ISP block): GitHub CDN server (release-assets.githubusercontent.com) is blocked or unreachable. Enable proxy/VPN or download via browser.</string>
     <string name="update_err_network">Network error: %1$s</string>
     <string name="update_err_unknown">Unknown error</string>
@@ -3260,7 +3266,7 @@ Download latest Mirrly TG Proxy build:
 
     <!-- Port Conflict Detection & Diagnostics -->
     <string name="port_conflict_notif_title">Proxy port conflict</string>
-    <string name="port_conflict_notif_body_with_apps">Ports %1$s are in use. Disable proxy in %2$s or change the port in Mirrly.</string>
+    <string name="port_conflict_notif_body_with_apps">Ports %1$s are in use · %2$s. Mirrly does not stop other apps — switch to free ports.</string>
     <string name="port_conflict_notif_body_generic">Ports %1$s are already used by another app. Tap to inspect.</string>
     <string name="port_conflict_preflight_status">Port %1$d is in use by another app</string>
     <string name="port_conflict_start_failed_generic">Failed to start local proxy</string>
@@ -3279,10 +3285,10 @@ Download latest Mirrly TG Proxy build:
     <string name="port_conflict_listener_proto_tcp">Active local listener on %1$s</string>
     <string name="port_conflict_listener_proto_unknown">Address already in use on %1$s</string>
     <string name="port_conflict_section_apps">CONFLICTING APPS</string>
-    <string name="port_conflict_ask_disable_exact">Disable proxy in the detected app and return to Mirrly.</string>
-    <string name="port_conflict_ask_disable_candidates">Disable proxy or tunnel in the detected apps below, then return to Mirrly.</string>
-    <string name="port_conflict_no_apps_found">Android restricts viewing socket owners without root. Disable any external proxy or VPN app, or pick free ports below.</string>
-    <string name="port_conflict_active_vpn_note">An active system VPN is running on the device</string>
+    <string name="port_conflict_ask_disable_exact">Mirrly does not stop other apps. Switch Mirrly to free ports below, or change settings in the detected app manually.</string>
+    <string name="port_conflict_ask_disable_candidates">Mirrly does not stop other apps or VPNs. Switch Mirrly to free ports below, or check the listed apps manually.</string>
+    <string name="port_conflict_no_apps_found">Android hides socket owners without root. Mirrly does not stop other apps or VPNs — use the button below to switch to free ports.</string>
+    <string name="port_conflict_active_vpn_note">Another VPN is active — Mirrly will not stop it. MTProto and SOCKS5 work alongside it on free ports.</string>
     <string name="port_conflict_reason_exact">Confirmed socket owner</string>
     <string name="port_conflict_reason_port_match">Port match · %1$s</string>
     <string name="port_conflict_reason_installed">Installed proxy or VPN app</string>
@@ -3297,6 +3303,14 @@ Download latest Mirrly TG Proxy build:
     <string name="port_conflict_resolved_ports_summary">Ports ready: MTProto %1$d · SOCKS5 %2$d</string>
     <string name="port_conflict_toast_ports_updated">Ports updated: %1$s</string>
     <string name="port_conflict_toast_no_free_port">Could not find a free port automatically</string>
+    <string name="port_conflict_port_suggestion">Free port: %1$d → %2$d</string>
+    <string name="port_conflict_btn_auto_ports_preview">Switch to free ports · %1$s</string>
+    <string name="external_vpn_conflict_title">Another VPN is active</string>
+    <string name="external_vpn_conflict_subtitle">Android allows only one active system VPN at a time</string>
+    <string name="external_vpn_conflict_body">Starting Mirrly VPN will stop the active external VPN on this device. Mirrly never stops other VPNs without your confirmation.</string>
+    <string name="external_vpn_conflict_proxy_note">MTProto and SOCKS5 modes work alongside another VPN without stopping it.</string>
+    <string name="external_vpn_conflict_btn_replace">Replace active VPN with Mirrly</string>
+    <string name="external_vpn_conflict_btn_keep">Keep current VPN</string>
 
     <!-- Media Rescue & Anti-Block Settings -->
     <string name="settings_category_media">Media</string>

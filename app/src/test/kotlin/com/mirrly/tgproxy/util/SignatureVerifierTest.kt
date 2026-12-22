@@ -195,4 +195,32 @@ class SignatureVerifierTest {
             }
         }
     }
+
+    @Test
+    fun evaluateApkForInstall_distinguishesOfficialConflictReadFailureAndUnofficial() {
+        val official = "official-cert".toByteArray()
+        val other = "debug-or-other-cert".toByteArray()
+        val officialHex = sha256HexClean(official)
+
+        assertEquals(
+            ApkSignatureCheckResult.MATCHES_OFFICIAL,
+            SignatureVerifier.evaluateApkForInstall(listOf(official), listOf(official), officialHex)
+        )
+        assertEquals(
+            ApkSignatureCheckResult.MATCHES_INSTALLED,
+            SignatureVerifier.evaluateApkForInstall(listOf(other), listOf(other), officialHex)
+        )
+        assertEquals(
+            ApkSignatureCheckResult.CONFLICT_WITH_INSTALLED,
+            SignatureVerifier.evaluateApkForInstall(listOf(official), listOf(other), officialHex)
+        )
+        assertEquals(
+            ApkSignatureCheckResult.UNVERIFIED_READ_FAILED,
+            SignatureVerifier.evaluateApkForInstall(emptyList(), listOf(official), officialHex)
+        )
+        assertEquals(
+            ApkSignatureCheckResult.MISMATCH_UNOFFICIAL,
+            SignatureVerifier.evaluateApkForInstall(listOf(other), listOf(official), officialHex)
+        )
+    }
 }

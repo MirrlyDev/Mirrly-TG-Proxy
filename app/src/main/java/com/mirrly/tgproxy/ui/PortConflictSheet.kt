@@ -418,15 +418,20 @@ fun PortConflictSheet(
                         }
                     }
                 } else {
+                    val suggestedPreview = report.occupiedPorts
+                        .mapNotNull { it.suggestedFreePort }
+                        .distinct()
+                        .joinToString(", ") { ":$it" }
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .springPress(enabled = !isScanning, onClick = {
                                 HapticHelper.performTapClick(context)
-                                onRecheck()
+                                onAutoSwitchPorts()
                             }),
                         shape = RoundedCornerShape(14.dp),
-                        color = protoColors.primary.copy(alpha = 0.12f),
+                        color = protoColors.primary.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, protoColors.primary)
                     ) {
                         Row(
@@ -437,21 +442,23 @@ fun PortConflictSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             MirrlyIcon(
-                                id = R.drawable.ic_refresh,
+                                id = R.drawable.ic_check_circle,
                                 contentDescription = null,
                                 tint = protoColors.primary,
                                 modifier = Modifier.size(17.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isScanning) {
-                                    stringResource(R.string.port_conflict_btn_checking)
+                                text = if (suggestedPreview.isNotBlank()) {
+                                    stringResource(R.string.port_conflict_btn_auto_ports_preview, suggestedPreview)
                                 } else {
-                                    stringResource(R.string.port_conflict_btn_recheck)
+                                    stringResource(R.string.port_conflict_btn_auto_ports)
                                 },
                                 color = TextWhite,
                                 fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -461,20 +468,32 @@ fun PortConflictSheet(
                             .fillMaxWidth()
                             .springPress(enabled = !isScanning, onClick = {
                                 HapticHelper.performTapClick(context)
-                                onAutoSwitchPorts()
+                                onRecheck()
                             }),
                         shape = RoundedCornerShape(14.dp),
                         color = Color.Transparent,
                         border = BorderStroke(1.dp, AmoledBorder)
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            MirrlyIcon(
+                                id = R.drawable.ic_refresh,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.port_conflict_btn_auto_ports),
+                                text = if (isScanning) {
+                                    stringResource(R.string.port_conflict_btn_checking)
+                                } else {
+                                    stringResource(R.string.port_conflict_btn_recheck)
+                                },
                                 color = TextWhite,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -515,6 +534,7 @@ fun PortConflictSheet(
 
 @Composable
 private fun OccupiedPortCard(portInfo: OccupiedPortInfo) {
+    val protoColors = LocalProtocolColors.current
     val listenerDesc = when {
         portInfo.exactOwnerApp != null -> {
             stringResource(R.string.port_conflict_owner_exact, portInfo.exactOwnerApp!!.appName)
@@ -568,6 +588,16 @@ private fun OccupiedPortCard(portInfo: OccupiedPortInfo) {
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 )
+                portInfo.suggestedFreePort?.let { freePort ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.port_conflict_port_suggestion, portInfo.port, freePort),
+                        color = protoColors.primary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
 
             Text(
@@ -771,5 +801,176 @@ private fun openAppDetailsSettings(context: Context, packageName: String) {
         }
         context.startActivity(intent)
     } catch (_: Throwable) {
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExternalVpnConflictSheet(
+    accentColor: Color,
+    onConfirmReplace: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    MirrlyModalBottomSheet(
+        onDismissRequest = onDismiss,
+        maxTabletWidth = 460.dp,
+        containerColor = AmoledBackground.copy(alpha = 0.92f),
+        scrimColor = AmoledBackground.copy(alpha = 0.60f),
+        enableBackdropBlur = true,
+        blurRadiusPx = 60,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .border(BorderStroke(1.dp, ConflictCarmine.copy(alpha = 0.55f)), RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MirrlyIcon(
+                        id = R.drawable.ic_shield,
+                        contentDescription = null,
+                        tint = ConflictCarmine,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.external_vpn_conflict_title),
+                        color = TextWhite,
+                        fontSize = 17.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.external_vpn_conflict_subtitle),
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .border(BorderStroke(1.dp, AmoledBorder), CircleShape)
+                        .clip(CircleShape)
+                        .springPress(onClick = {
+                            HapticHelper.performTapClick(context)
+                            onDismiss()
+                        }),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MirrlyIcon(
+                        id = R.drawable.ic_close,
+                        contentDescription = null,
+                        tint = TextMuted,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, ConflictCarmine.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.external_vpn_conflict_body),
+                        color = TextWhite,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    Text(
+                        text = stringResource(R.string.external_vpn_conflict_proxy_note),
+                        color = accentColor,
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .springPress(onClick = {
+                            HapticHelper.performTapClick(context)
+                            onConfirmReplace()
+                        }),
+                    shape = RoundedCornerShape(14.dp),
+                    color = ConflictCarmine.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, ConflictCarmine.copy(alpha = 0.75f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.external_vpn_conflict_btn_replace),
+                            color = TextWhite,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .springPress(onClick = {
+                            HapticHelper.performTapClick(context)
+                            onDismiss()
+                        }),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, AmoledBorder)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.external_vpn_conflict_btn_keep),
+                            color = TextMuted,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
     }
 }

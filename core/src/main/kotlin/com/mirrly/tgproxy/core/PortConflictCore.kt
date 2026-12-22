@@ -87,7 +87,8 @@ data class OccupiedPortInfo(
     val isActiveModePort: Boolean,
     val ownerUid: Int? = null,
     val exactOwnerApp: ConflictingAppInfo? = null,
-    val diagnosticDetail: String = ""
+    val diagnosticDetail: String = "",
+    val suggestedFreePort: Int? = null
 )
 
 data class PortConflictReport(

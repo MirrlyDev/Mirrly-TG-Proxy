@@ -19,7 +19,7 @@
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers_&_WARP-1E293B?logo=cloudflare&logoColor=F38020)](https://workers.cloudflare.com)
 [![NDK](https://img.shields.io/badge/NDK-Rust_&_C++-1E293B?logo=cplusplus&logoColor=00599C)](https://developer.android.com/ndk)
 <br/>
-[![Release](https://img.shields.io/badge/Release-v2.1.7-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
+[![Release](https://img.shields.io/badge/Release-v2.1.8-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
 [![Language](https://img.shields.io/badge/Language-RU_%7C_EN_%7C_FA-1E293B?logo=translate&logoColor=26A5E4)](#7-application-ui)
 [![Genesis](https://img.shields.io/badge/Genesis-27.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/MirrlyDev/Mirrly-TG-Proxy/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
@@ -527,6 +527,7 @@ Project started on **July 27, 2026** with the `v1.0.0` release. Key development 
 | **`v2.1.5`** | 3-Mode Auto-Pilot, Survival & `MirrlyDev` | 3-mode Auto-Pilot (`OFF`, `FULL_AUTO`, `EMERGENCY_RESCUE`), updated `libmirrlyengine.so` (4 ABIs) with `SetAutoPilotMode`, `GetEngineSettingsSchemaJson`, `ApplyEngineSettingsJson`, and `GetStatsJson`, fixed `setAutoPilotMode` fallback mapping, `ProcessExitTracker` exit reason diagnostics, expanded OEM autostart handling (`Samsung`, `Vivo`, `iQOO`, `Transsion`, `ColorOS`), clean stop on VPN permission revocation, `MirrlyEcosystemSheet` with bundled app icons, updated donation/onboarding screens, and full URL migration to `MirrlyDev`. |
 | **`v2.1.6`** | Soft Handover & `mirrlyengine v6.1.0` | Non-destructive `SoftHandoverReconnect` on network changes without canceling active sessions, non-blocking proxy startup in `PreflightDiagnosticsEngine` with async background Auto-Pilot calibration, `libmirrlyengine.so` updated to `v6.1.0` (4 ABIs, Auto-Pilot cache schema `v3`, idempotent `SetCfProxyConfig`), sticky `force_mobile_mode_enabled` cleanup with one-time migration, and post-calibration `WsPool` warmup. |
 | **`v2.1.7`** | `MirrlyDev` Apps Sheet Fix | Migrated `MirrlyEcosystemSheet` to `MirrlyModalBottomSheet` with backdrop blur to stop top-bar overlap, replaced filled cards and decorative badges with grouped outline sections using the active theme accent, restricted `Send to PC` to Windows-only apps with `Share` for Android and cross-platform projects, routed external links through `ExternalLinkConfirmDialog`, and removed the `PC` suffix from the home screen capsule. |
+| **`v2.1.8`** | Updater Fix, External VPN Guard & Port Conflicts | Eliminated false update prompts in `UpdateChecker`/`UpdateManager` (`versionCode` priority, official GitHub API `digest`, ASCII `.apk` cache names, atomic `.part` downloads, 150 MB limit, `ON_RESUME` install-permission refresh), prevented unintended shutdown of external and split-tunneled VPNs (`allNetworks`, `hasSafeVpnPermission`, `isAnyOurVpnRunning`, `EXTRA_USER_CONFIRMED_REPLACE` gate, `ExternalVpnConflictSheet`), and made free-port switching the primary action in `PortConflictSheet` without stopping other apps. |
 
 ---
 

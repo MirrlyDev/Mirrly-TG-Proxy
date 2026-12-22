@@ -48,29 +48,32 @@ class VpnTileService : TileService() {
             return
         }
 
-        // Проверяем наличие системного разрешения VpnService
+        val externalVpnActive = ProxyResurrectionManager.isExternalSystemVpnActive(this, isOurVpnRunning = false)
         val prepIntent = if (VpnEngineBridge.USE_MASQUE_PRIMARY) {
             MasqueVpnService.prepare(this)
         } else {
             MirrlyVpnService.prepare(this)
         }
-        if (prepIntent != null) {
-            prepIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (externalVpnActive || prepIntent != null) {
+            val confirmIntent = Intent(this, com.mirrly.tgproxy.ui.MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra(com.mirrly.tgproxy.ui.MainActivity.EXTRA_CONFIRM_VPN_REPLACE, true)
+            }
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     val pi = PendingIntent.getActivity(
                         this,
-                        0,
-                        prepIntent,
+                        101,
+                        confirmIntent,
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                     )
                     startActivityAndCollapse(pi)
                 } else {
                     @Suppress("DEPRECATION")
-                    startActivityAndCollapse(prepIntent)
+                    startActivityAndCollapse(confirmIntent)
                 }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Ошибка запуска системного диалога разрешения VPN: ${e.message}")
+                AppLogger.e(TAG, "Ошибка открытия подтверждения замены VPN: ${e.message}")
             }
             return
         }

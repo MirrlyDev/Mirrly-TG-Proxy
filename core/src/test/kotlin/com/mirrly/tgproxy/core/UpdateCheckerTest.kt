@@ -186,5 +186,166 @@ class UpdateCheckerTest {
         assertEquals("0A98197EC49E70F0C5844E449C89AB1193CB48245C62E991F6469BEDF68B729E", hex64Matches[0])
         assertFalse(hex64Matches.any { it.contains(":") })
     }
+
+    @Test
+    fun testCleanVersionStringPrefixedAndBuildMetadata() {
+        assertEquals("2.1.7", UpdateChecker.cleanVersionString("v2.1.7+37"))
+        assertEquals("2.1.7", UpdateChecker.cleanVersionString("2026.12-v2.1.7"))
+        assertEquals("2.1.7", UpdateChecker.cleanVersionString("MTGP-2.1.7+37-arm64-v8a.apk"))
+        assertEquals("2.1.7", UpdateChecker.cleanVersionString("MTGP [2.1.7+37] [universal].apk"))
+    }
+
+    @Test
+    fun testParseAssetVersionBothGitHubAndLocalNaming() {
+        val githubVer = UpdateChecker.parseAssetVersion(
+            listOf(
+                "MTGP-2.1.7+37-arm64-v8a.apk",
+                "MTGP-2.1.7+37-universal.apk"
+            )
+        )
+        assertEquals(ParsedAssetVersion("2.1.7", 37), githubVer)
+
+        val localVer = UpdateChecker.parseAssetVersion(
+            listOf("MTGP [2.1.8+38] [universal].apk")
+        )
+        assertEquals(ParsedAssetVersion("2.1.8", 38), localVer)
+
+        val encodedVer = UpdateChecker.parseAssetVersion(
+            listOf("MTGP-2.1.7%2B37-x86_64.apk")
+        )
+        assertEquals(ParsedAssetVersion("2.1.7", 37), encodedVer)
+    }
+
+    @Test
+    fun testIsReleaseNewerUsesVersionCodeOverTagName() {
+        // Stale tag mismatch: tag says 2.1.8, asset APK is 2.1.7+37, installed is 37 -> NO update loop
+        assertFalse(UpdateChecker.isReleaseNewer("2.1.8", 37, "2.1.7", 37))
+        // Hotfix rebuild: same versionName 2.1.7, bumped versionCode 38 > 37 -> update IS available
+        assertTrue(UpdateChecker.isReleaseNewer("2.1.7", 38, "2.1.7", 37))
+        // Newer installed build than GitHub release
+        assertFalse(UpdateChecker.isReleaseNewer("2.1.6", 36, "2.1.7", 37))
+        // Fallback when versionCode missing
+        assertTrue(UpdateChecker.isReleaseNewer("2.1.8", null, "2.1.7", 37))
+        assertFalse(UpdateChecker.isReleaseNewer("2.1.7", null, "2.1.7", 37))
+    }
+
+    @Test
+    fun testExtractSha256X86DoesNotMatchX86_64() {
+        val body = """
+            * **MTGP [2.1.7+37] [x86_64].apk SHA-256**: `525AD6F8AFC0EF5C9AF55DFD20ADC178A0D2FB2C4D2280C35E228F908C96EF58`
+            * **MTGP [2.1.7+37] [x86].apk SHA-256**: `95975876FDF97E01867FCCF4BFAB4D7B1D3A5ECA6B49903EE2D099B35C2889B3`
+        """.trimIndent()
+        assertEquals(
+            "95975876FDF97E01867FCCF4BFAB4D7B1D3A5ECA6B49903EE2D099B35C2889B3",
+            UpdateChecker.extractSha256ForAsset(body, "MTGP-2.1.7+37-x86.apk")
+        )
+        assertEquals(
+            "525AD6F8AFC0EF5C9AF55DFD20ADC178A0D2FB2C4D2280C35E228F908C96EF58",
+            UpdateChecker.extractSha256ForAsset(body, "MTGP-2.1.7+37-x86_64.apk")
+        )
+
+        val onlyX64 = """
+            * **MTGP [2.1.7+37] [x86_64].apk SHA-256**: `525AD6F8AFC0EF5C9AF55DFD20ADC178A0D2FB2C4D2280C35E228F908C96EF58`
+        """.trimIndent()
+        assertEquals(null, UpdateChecker.extractSha256ForAsset(onlyX64, "MTGP-2.1.7+37-x86.apk"))
+    }
+
+    @Test
+    fun testExtractOfficialSha256Digest() {
+        assertEquals(
+            "7EE56A8335E8DEF06EB5C9F140F9AC370654891C32E58FC30C92C8F60686FB74",
+            UpdateChecker.extractOfficialSha256Digest("sha256:7ee56a8335e8def06eb5c9f140f9ac370654891c32e58fc30c92c8f60686fb74")
+        )
+        assertEquals(null, UpdateChecker.extractOfficialSha256Digest("md5:abcdef"))
+        assertEquals(null, UpdateChecker.extractOfficialSha256Digest("sha256:short"))
+        assertEquals(null, UpdateChecker.extractOfficialSha256Digest(""))
+    }
+
+    @Test
+    fun testCheckForUpdatesUsesAssetVersionCodeAndOfficialDigest() = kotlinx.coroutines.runBlocking {
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.start()
+        try {
+            val armDigest = "7ee56a8335e8def06eb5c9f140f9ac370654891c32e58fc30c92c8f60686fb74"
+            // Tag says v2.1.8, but attached asset is 2.1.7+37 -> must NOT trigger false update for installed 37
+            server.enqueue(
+                okhttp3.mockwebserver.MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        """
+                        {
+                          "tag_name": "v2.1.8",
+                          "html_url": "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/tag/v2.1.8",
+                          "body": "Test release",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            {
+                              "name": "MTGP-2.1.7+37-arm64-v8a.apk",
+                              "browser_download_url": "https://example.com/MTGP-2.1.7%2B37-arm64-v8a.apk",
+                              "size": 30408804,
+                              "digest": "sha256:$armDigest"
+                            },
+                            {
+                              "name": "MTGP-2.1.7+37-empty.apk",
+                              "browser_download_url": "",
+                              "size": 100
+                            }
+                          ]
+                        }
+                        """.trimIndent()
+                    )
+            )
+
+            val resSame = UpdateChecker.checkForUpdatesFromUrl(
+                currentVersion = "2.1.7",
+                currentVersionCode = 37,
+                cachedEtag = null,
+                endpointUrl = server.url("/latest").toString()
+            ).getOrThrow()
+
+            assertFalse(resSame.isUpdateAvailable)
+            assertEquals(1, resSame.apkAssets.size) // Blank URL skipped; matching version assets retained for reinstall
+            assertTrue(resSame.apkAssets[0].hasOfficialDigest)
+            assertEquals(armDigest.uppercase(), resSame.apkAssets[0].sha256)
+
+            // Same JSON with installed 2.1.6+36 -> MUST report update available
+            server.enqueue(
+                okhttp3.mockwebserver.MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        """
+                        {
+                          "tag_name": "v2.1.7",
+                          "html_url": "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/tag/v2.1.7",
+                          "body": "Test release",
+                          "draft": false,
+                          "prerelease": false,
+                          "assets": [
+                            {
+                              "name": "MTGP-2.1.7+37-arm64-v8a.apk",
+                              "browser_download_url": "https://example.com/MTGP-2.1.7%2B37-arm64-v8a.apk",
+                              "size": 30408804,
+                              "digest": "sha256:$armDigest"
+                            }
+                          ]
+                        }
+                        """.trimIndent()
+                    )
+            )
+            val resNewer = UpdateChecker.checkForUpdatesFromUrl(
+                currentVersion = "2.1.6",
+                currentVersionCode = 36,
+                cachedEtag = null,
+                endpointUrl = server.url("/latest").toString()
+            ).getOrThrow()
+
+            assertTrue(resNewer.isUpdateAvailable)
+            assertEquals(37, resNewer.versionCode)
+            assertEquals("2.1.7", resNewer.versionName)
+        } finally {
+            server.shutdown()
+        }
+    }
 }
 

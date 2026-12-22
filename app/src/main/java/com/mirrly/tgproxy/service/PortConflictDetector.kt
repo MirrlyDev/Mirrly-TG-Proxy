@@ -77,6 +77,7 @@ object PortConflictDetector {
         val hasActiveVpn = hasActiveSystemVpn(context)
 
         val occupiedPorts = mutableListOf<OccupiedPortInfo>()
+        val reservedSuggestions = mutableSetOf<Int>()
         for (target in targets) {
             val probe = PortConflictCore.probePortOccupancy(
                 host = target.bindHost,
@@ -106,6 +107,10 @@ object PortConflictDetector {
                 else -> ""
             }
 
+            val suggestedPort = findFreePortForTarget(config, target.port, reservedSuggestions)
+            if (suggestedPort != null) {
+                reservedSuggestions += suggestedPort
+            }
             occupiedPorts += OccupiedPortInfo(
                 port = target.port,
                 bindHost = target.bindHost,
@@ -114,7 +119,8 @@ object PortConflictDetector {
                 isActiveModePort = target.isActiveModePort,
                 ownerUid = ownerUid,
                 exactOwnerApp = exactOwner,
-                diagnosticDetail = detail
+                diagnosticDetail = detail,
+                suggestedFreePort = suggestedPort
             )
         }
 
@@ -153,7 +159,8 @@ object PortConflictDetector {
 
     fun findFreePortForTarget(
         config: ProxyConfig,
-        occupiedPort: Int
+        occupiedPort: Int,
+        extraExcludedPorts: Set<Int> = emptySet()
     ): Int? {
         val bindHost = config.bindHost.ifBlank { "127.0.0.1" }
         val excluded = buildSet {
@@ -161,6 +168,7 @@ object PortConflictDetector {
             add(config.socks5Port)
             add(CloudflareOAuthManager.CALLBACK_PORT)
             add(occupiedPort)
+            addAll(extraExcludedPorts)
         }
         return PortConflictCore.findNearestFreePort(
             host = bindHost,
@@ -377,14 +385,9 @@ object PortConflictDetector {
     }
 
     private fun hasActiveSystemVpn(context: Context): Boolean {
-        return try {
-            if (MirrlyVpnService.isRunning || MasqueVpnService.isRunning) return false
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-            val active = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(active) ?: return false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-        } catch (_: Throwable) {
-            false
-        }
+        return ProxyResurrectionManager.isExternalSystemVpnActive(
+            context = context,
+            isOurVpnRunning = MirrlyVpnService.isRunning || MasqueVpnService.isRunning
+        )
     }
 }

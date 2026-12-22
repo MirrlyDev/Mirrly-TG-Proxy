@@ -19,7 +19,7 @@
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers_&_WARP-1E293B?logo=cloudflare&logoColor=F38020)](https://workers.cloudflare.com)
 [![NDK](https://img.shields.io/badge/NDK-Rust_&_C++-1E293B?logo=cplusplus&logoColor=00599C)](https://developer.android.com/ndk)
 <br/>
-[![Release](https://img.shields.io/badge/نسخه-v2.1.7-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
+[![Release](https://img.shields.io/badge/نسخه-v2.1.8-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
 [![Language](https://img.shields.io/badge/زبان-RU_%7C_EN_%7C_FA-1E293B?logo=translate&logoColor=26A5E4)](#7-رابط-کاربری-برنامه)
 [![Genesis](https://img.shields.io/badge/آغاز-27.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/MirrlyDev/Mirrly-TG-Proxy/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
@@ -514,6 +514,7 @@ chmod +x tools/build/build_native.sh
 | **`v2.1.5`** | خلبان خودکار سه‌حالته، پایداری و `MirrlyDev` | سه حالت خلبان خودکار (`OFF`، `FULL_AUTO`، `EMERGENCY_RESCUE`)، به‌روزرسانی `libmirrlyengine.so` در ۴ معماری با `SetAutoPilotMode`، `GetEngineSettingsSchemaJson`، `ApplyEngineSettingsJson` و `GetStatsJson`، اصلاح fallback متد `setAutoPilotMode`، ثبت علت خروج فرآیند با `ProcessExitTracker`، پشتیبانی گسترده‌تر از شروع خودکار OEM (`Samsung`، `Vivo`، `iQOO`، `Transsion`، `ColorOS`)، توقف تمیز پس از لغو مجوز VPN، پنل اکوسیستم `MirrlyEcosystemSheet` با آیکون برنامه‌ها، به‌روزرسانی صفحه حمایت و راهنمای شروع، و انتقال لینک‌ها به سازمان `MirrlyDev`. |
 | **`v2.1.6`** | جابه‌جایی نرم شبکه و `mirrlyengine v6.1.0` | اتصال مجدد نرم `SoftHandoverReconnect` هنگام تغییر شبکه بدون قطع نشست‌های فعال، شروع غیرمسدودکننده پروکسی در `PreflightDiagnosticsEngine` همراه با کالیبراسیون ناهمزمان خلبان خودکار، به‌روزرسانی `libmirrlyengine.so` به نسخه `v6.1.0` (۴ معماری، طرح کش `v3` و `SetCfProxyConfig` بدون اثر جانبی تکراری)، حذف گیرکردن `force_mobile_mode_enabled` با مهاجرت یک‌باره و پیش‌گرمایش `WsPool` پس از کالیبراسیون. |
 | **`v2.1.7`** | اصلاح پنل برنامه‌های `MirrlyDev` | انتقال `MirrlyEcosystemSheet` به `MirrlyModalBottomSheet` با محوشدگی پس‌زمینه برای رفع هم‌پوشانی با نوار بالا، جایگزینی کارت‌های پرشده و نشان‌های تزئینی با بخش‌های خطی گروه‌بندی‌شده و رنگ فعال تم، محدود کردن `ارسال به PC` به برنامه‌های فقط ویندوز و نمایش `اشتراک‌گذاری` برای پروژه‌های اندروید و چندسکویی، تأیید لینک‌های خارجی با `ExternalLinkConfirmDialog` و حذف برچسب `PC` از دکمه صفحه اصلی. |
+| **`v2.1.8`** | اصلاح به‌روزرسان، محافظ VPN خارجی و تداخل پورت | حذف هشدارهای کاذب به‌روزرسانی در `UpdateChecker`/`UpdateManager` (اولویت `versionCode`، استفاده از `digest` رسمی GitHub API، نام فایل کش ASCII، دانلود اتمی `.part`، سقف ۱۵۰ مگابایت و به‌روزرسانی مجوز نصب در `ON_RESUME`)، جلوگیری از قطع شدن VPN خارجی و split-tunnel (`allNetworks`، `hasSafeVpnPermission`، `isAnyOurVpnRunning`، دروازه `EXTRA_USER_CONFIRMED_REPLACE` و پنل `ExternalVpnConflictSheet`) و تبدیل انتخاب پورت آزاد به دکمه اصلی در `PortConflictSheet` بدون توقف برنامه‌های دیگر. |
 
 ---
 

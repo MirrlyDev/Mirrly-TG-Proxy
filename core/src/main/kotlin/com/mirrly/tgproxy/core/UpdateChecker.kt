@@ -91,7 +91,13 @@ data class ReleaseApkAsset(
     val sizeBytes: Long,
     val apkType: ApkType,
     val sha256: String? = null,
-    val isRecommended: Boolean = false
+    val isRecommended: Boolean = false,
+    val hasOfficialDigest: Boolean = false
+)
+
+data class ParsedAssetVersion(
+    val versionName: String,
+    val versionCode: Int?
 )
 
 data class ReleaseInfo(
@@ -107,13 +113,18 @@ data class ReleaseInfo(
     val expectedSha256List: List<String> = emptyList(),
     val changelogPreview: String = "",
     val isIgnored: Boolean = false,
-    val apkAssets: List<ReleaseApkAsset> = emptyList()
+    val apkAssets: List<ReleaseApkAsset> = emptyList(),
+    val versionCode: Int? = null
 )
 
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
     private const val GITHUB_API_RELEASES_URL = "https://api.github.com/repos/MirrlyDev/Mirrly-TG-Proxy/releases/latest"
-    const val CURRENT_VERSION_NAME = "2.1.5"
+    private val HEX64_REGEX = Regex("""^[a-fA-F0-9]{64}$""")
+    private val ASSET_VERSION_CODE_REGEX = Regex("""(?i)(?:^|[^0-9a-z])(\d+(?:\.\d+)+)(?:\+|%2B)(\d+)(?:[^0-9]|$)""")
+    private val PREFIXED_VERSION_REGEX = Regex("""(?i)(?:^|[\s\-_/\[])v(\d+(?:\.\d+)+)(?=$|[\s\-_+/\]])""")
+    private val STANDALONE_VERSION_REGEX = Regex("""(?:^|[\s\-_/\[])(\d+(?:\.\d+)+)(?=$|[\s\-_+/\]])""")
+    private val FALLBACK_VERSION_REGEX = Regex("""\d+(?:\.\d+)+""")
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -125,18 +136,33 @@ object UpdateChecker {
     }
 
     suspend fun checkForUpdates(
-        currentVersion: String = CURRENT_VERSION_NAME,
+        currentVersion: String,
+        currentVersionCode: Int? = null,
         cachedEtag: String? = null
+    ): Result<ReleaseInfo> {
+        return checkForUpdatesFromUrl(
+            currentVersion = currentVersion,
+            currentVersionCode = currentVersionCode,
+            cachedEtag = cachedEtag,
+            endpointUrl = GITHUB_API_RELEASES_URL
+        )
+    }
+
+    internal suspend fun checkForUpdatesFromUrl(
+        currentVersion: String,
+        currentVersionCode: Int? = null,
+        cachedEtag: String? = null,
+        endpointUrl: String
     ): Result<ReleaseInfo> {
         return withContext(Dispatchers.IO) {
             try {
                 val requestBuilder = Request.Builder()
-                    .url(GITHUB_API_RELEASES_URL)
+                    .url(endpointUrl)
                     .header("User-Agent", "Mirrly-TG-Proxy-AndroidApp/$currentVersion")
                     .header("Accept", "application/vnd.github.v3+json")
 
                 val etag = cachedEtag
-                if (etag != null && etag.isNotBlank()) {
+                if (!etag.isNullOrBlank()) {
                     requestBuilder.header("If-None-Match", etag)
                 } else {
                     requestBuilder.header("Cache-Control", "no-cache")
@@ -159,7 +185,8 @@ object UpdateChecker {
                                     isUpdateAvailable = false,
                                     downloadUrl = null,
                                     etag = cachedEtag,
-                                    isNotModified = true
+                                    isNotModified = true,
+                                    versionCode = currentVersionCode
                                 )
                             )
                         }
@@ -175,6 +202,8 @@ object UpdateChecker {
                             val tagName = json.optString("tag_name", "")
                             val htmlUrl = json.optString("html_url", "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases")
                             val bodyText = json.optString("body", "")
+                            val isDraft = json.optBoolean("draft", false)
+                            val isPrerelease = json.optBoolean("prerelease", false)
 
                             val rawAssets = mutableListOf<ReleaseApkAsset>()
                             var universalApkUrl: String? = null
@@ -191,16 +220,21 @@ object UpdateChecker {
                                         val assetUrl = asset.optString("browser_download_url", "")
                                         val assetSize = asset.optLong("size", 0L)
 
-                                        if (assetName.endsWith(".apk", ignoreCase = true) && !assetName.contains("debug", ignoreCase = true)) {
+                                        if (assetName.endsWith(".apk", ignoreCase = true) &&
+                                            !assetName.contains("debug", ignoreCase = true) &&
+                                            assetUrl.isNotBlank()
+                                        ) {
                                             val type = ApkType.fromAssetName(assetName)
-                                            val assetSha = extractSha256ForAsset(bodyText, assetName)
+                                            val officialDigest = extractOfficialSha256Digest(asset.optString("digest", ""))
+                                            val displaySha = officialDigest ?: extractSha256ForAsset(bodyText, assetName)
 
                                             val apkAsset = ReleaseApkAsset(
                                                 name = assetName,
                                                 downloadUrl = assetUrl,
                                                 sizeBytes = assetSize,
                                                 apkType = type,
-                                                sha256 = assetSha
+                                                sha256 = displaySha,
+                                                hasOfficialDigest = officialDigest != null
                                             )
                                             rawAssets.add(apkAsset)
 
@@ -235,19 +269,32 @@ object UpdateChecker {
                                 ?: fallbackApkUrl
                                 ?: sortedAssets.firstOrNull()?.downloadUrl
 
-                            // Extract only valid 64-char APK checksums from release notes (excluding certificate fingerprints)
-                            val hex64Matches = Regex("""(?i)\b[a-fA-F0-9]{64}\b""").findAll(bodyText).map { it.value.trim().uppercase() }
-                            val expectedSha256List = hex64Matches.distinct().toList()
-                            val expectedSha256 = expectedSha256List.firstOrNull()
+                            val expectedSha256List = sortedAssets.mapNotNull { it.sha256 }.distinct()
+                            val expectedSha256 = sortedAssets.firstOrNull { it.apkType == ApkType.UNIVERSAL }?.sha256
+                                ?: sortedAssets.firstOrNull()?.sha256
+                                ?: expectedSha256List.firstOrNull()
 
-                            val latestVerClean = cleanVersionString(tagName)
+                            val parsedAssetVer = parseAssetVersion(sortedAssets.map { it.name })
+                            val latestVerClean = parsedAssetVer?.versionName?.takeIf { it.isNotBlank() }
+                                ?: cleanVersionString(tagName)
+                            val latestVerCode = parsedAssetVer?.versionCode
                             val currentVerClean = cleanVersionString(currentVersion)
-                            val isUpdateAvailable = isVersionNewer(latestVerClean, currentVerClean)
+                            val isUpdateAvailable = !isDraft && !isPrerelease && isReleaseNewer(
+                                latestVersion = latestVerClean,
+                                latestVersionCode = latestVerCode,
+                                currentVersion = currentVerClean,
+                                currentVersionCode = currentVersionCode
+                            )
+                            val matchesCurrentVersion = !isDraft && !isPrerelease && (
+                                (latestVerCode != null && currentVersionCode != null && latestVerCode == currentVersionCode) ||
+                                    (latestVerCode == null && latestVerClean.isNotBlank() && latestVerClean == currentVerClean)
+                                )
+                            val exposeAssets = isUpdateAvailable || matchesCurrentVersion
                             val preview = extractChangelogPreview(bodyText, latestVerClean)
 
                             AppLogger.i(
                                 TAG,
-                                "Check completed. Latest: v$latestVerClean, Current: v$currentVerClean, Update available: $isUpdateAvailable, Assets: ${sortedAssets.size}, SHA-256 count: ${expectedSha256List.size}"
+                                "Check completed. Tag: $tagName, Latest: v$latestVerClean (code=${latestVerCode ?: "?"}), Current: v$currentVerClean (code=${currentVersionCode ?: "?"}), Update available: $isUpdateAvailable, Assets: ${sortedAssets.size}, Official digests: ${sortedAssets.count { it.hasOfficialDigest }}"
                             )
 
                             Result.success(
@@ -257,13 +304,14 @@ object UpdateChecker {
                                     htmlUrl = htmlUrl,
                                     releaseNotes = if (isUpdateAvailable) bodyText else "",
                                     isUpdateAvailable = isUpdateAvailable,
-                                    downloadUrl = if (isUpdateAvailable) downloadUrl else null,
+                                    downloadUrl = if (exposeAssets) downloadUrl else null,
                                     etag = responseEtag,
                                     isNotModified = false,
-                                    expectedSha256 = if (isUpdateAvailable) expectedSha256 else null,
-                                    expectedSha256List = if (isUpdateAvailable) expectedSha256List else emptyList(),
+                                    expectedSha256 = if (exposeAssets) expectedSha256 else null,
+                                    expectedSha256List = if (exposeAssets) expectedSha256List else emptyList(),
                                     changelogPreview = if (isUpdateAvailable) preview else "",
-                                    apkAssets = if (isUpdateAvailable) sortedAssets else emptyList()
+                                    apkAssets = if (exposeAssets) sortedAssets else emptyList(),
+                                    versionCode = if (isUpdateAvailable) latestVerCode else currentVersionCode
                                 )
                             )
                         }
@@ -280,32 +328,64 @@ object UpdateChecker {
         }
     }
 
-    private fun String?.isNullOrBlank(): Boolean = this == null || this.trim().isEmpty()
+    fun extractOfficialSha256Digest(rawDigest: String?): String? {
+        if (rawDigest.isNullOrBlank()) return null
+        val trimmed = rawDigest.trim()
+        if (!trimmed.startsWith("sha256:", ignoreCase = true)) return null
+        val hex = trimmed.substringAfter(":").trim()
+        return if (HEX64_REGEX.matches(hex)) hex.uppercase() else null
+    }
+
+    fun parseAssetVersion(assetNames: List<String>): ParsedAssetVersion? {
+        var best: ParsedAssetVersion? = null
+        for (name in assetNames) {
+            val match = ASSET_VERSION_CODE_REGEX.find(name) ?: continue
+            val verName = match.groupValues[1]
+            val verCode = match.groupValues[2].toIntOrNull()?.takeIf { it > 0 } ?: continue
+            if (best == null || (best.versionCode ?: 0) < verCode) {
+                best = ParsedAssetVersion(versionName = verName, versionCode = verCode)
+            }
+        }
+        return best
+    }
+
+    fun isReleaseNewer(
+        latestVersion: String,
+        latestVersionCode: Int?,
+        currentVersion: String,
+        currentVersionCode: Int?
+    ): Boolean {
+        if (latestVersionCode != null && latestVersionCode > 0 &&
+            currentVersionCode != null && currentVersionCode > 0
+        ) {
+            return latestVersionCode > currentVersionCode
+        }
+        return isVersionNewer(latestVersion, currentVersion)
+    }
 
     fun extractSha256ForAsset(bodyText: String, assetName: String): String? {
         if (bodyText.isBlank() || assetName.isBlank()) return null
         val escapedName = Regex.escape(assetName)
-        // 1. Match full file name with SHA-256 (e.g. `* **app-arm64-v8a-release.apk SHA-256**: `A75EBE...``)
+        // 1. Match exact file name with SHA-256 (e.g. `* **app-arm64-v8a-release.apk SHA-256**: `A75EBE...``)
         val lineRegex = Regex("""(?i)(?:^|[\r\n])[^\r\n]*?$escapedName[^\r\n]*?`?([a-fA-F0-9]{64})`?""")
         val match = lineRegex.find(bodyText)
         if (match != null) {
             return match.groupValues[1].uppercase()
         }
 
-        // 2. Match by APK type identifier if filename was slightly different
+        // 2. Match by APK type identifier with strict delimiters so x86 never matches x86_64
         val apkType = ApkType.fromAssetName(assetName)
-        if (apkType != ApkType.UNIVERSAL) {
-            val abiRegex = Regex("""(?i)(?:^|[\r\n])[^\r\n]*?${apkType.abiName}[^\r\n]*?`?([a-fA-F0-9]{64})`?""")
-            val abiMatch = abiRegex.find(bodyText)
-            if (abiMatch != null) {
-                return abiMatch.groupValues[1].uppercase()
-            }
-        } else {
-            val uniRegex = Regex("""(?i)(?:^|[\r\n])[^\r\n]*?universal[^\r\n]*?`?([a-fA-F0-9]{64})`?""")
-            val uniMatch = uniRegex.find(bodyText)
-            if (uniMatch != null) {
-                return uniMatch.groupValues[1].uppercase()
-            }
+        val typeTokenRegex = when (apkType) {
+            ApkType.ARM64 -> """(?<![a-z0-9])arm64(?:-v8a)?(?![_a-z0-9-])"""
+            ApkType.ARM_V7 -> """(?<![a-z0-9])(?:armeabi-v7a|armv7)(?![_a-z0-9-])"""
+            ApkType.X86_64 -> """(?<![a-z0-9])(?:x86_64|x86-64|amd64)(?![_a-z0-9-])"""
+            ApkType.X86 -> """(?<![a-z0-9])x86(?![_a-z0-9-])"""
+            ApkType.UNIVERSAL -> """(?<![a-z0-9])universal(?![_a-z0-9-])"""
+        }
+        val abiRegex = Regex("""(?i)(?:^|[\r\n])[^\r\n]*?$typeTokenRegex[^\r\n]*?`?([a-fA-F0-9]{64})`?""")
+        val abiMatch = abiRegex.find(bodyText)
+        if (abiMatch != null) {
+            return abiMatch.groupValues[1].uppercase()
         }
         return null
     }
@@ -333,11 +413,9 @@ object UpdateChecker {
 
     fun cleanVersionString(ver: String): String {
         var v = ver.trim()
-        val versionRegex = Regex("""\d+(\.\d+)+""")
-        val match = versionRegex.find(v)
-        if (match != null) {
-            return match.value
-        }
+        PREFIXED_VERSION_REGEX.find(v)?.let { return it.groupValues[1] }
+        STANDALONE_VERSION_REGEX.find(v)?.let { return it.groupValues[1] }
+        FALLBACK_VERSION_REGEX.find(v)?.let { return it.value }
         if (v.startsWith("v", ignoreCase = true)) {
             v = v.substring(1).trim()
         }

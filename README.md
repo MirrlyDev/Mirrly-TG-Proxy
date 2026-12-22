@@ -19,7 +19,7 @@
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers_&_WARP-1E293B?logo=cloudflare&logoColor=F38020)](https://workers.cloudflare.com)
 [![NDK](https://img.shields.io/badge/NDK-Rust_&_C++-1E293B?logo=cplusplus&logoColor=00599C)](https://developer.android.com/ndk)
 <br/>
-[![Version](https://img.shields.io/badge/Релиз-v2.1.7-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
+[![Version](https://img.shields.io/badge/Релиз-v2.1.8-1E293B?logo=github&logoColor=00E676)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
 [![Language](https://img.shields.io/badge/Язык-RU_%7C_EN_%7C_FA-1E293B?logo=translate&logoColor=26A5E4)](#7-интерфейс-приложения)
 [![Genesis](https://img.shields.io/badge/Генезис-27.07.2026-1E293B?logo=git&logoColor=00E676)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/MirrlyDev/Mirrly-TG-Proxy/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases)
@@ -548,6 +548,7 @@ chmod +x tools/build/build_native.sh
 | **`v2.1.5`** | 3 режима Автопилота, выживаемость и `MirrlyDev` | Режимы Автопилота (`OFF`, `FULL_AUTO`, `EMERGENCY_RESCUE`), обновлённый `libmirrlyengine.so` (4 ABI) с `SetAutoPilotMode`, `GetEngineSettingsSchemaJson`, `ApplyEngineSettingsJson` и `GetStatsJson`, исправленный fallback `setAutoPilotMode`, `ProcessExitTracker` для отслеживания причин завершения процесса, расширенные правила автозапуска OEM (`Samsung`, `Vivo`, `iQOO`, `Transsion`, `ColorOS`), корректная остановка при отзыве VPN-разрешения, панель экосистемы `MirrlyEcosystemSheet` с иконками приложений, обновлённый экран поддержки/доната, онбординг и перевод всех ссылок на организацию `MirrlyDev`. |
 | **`v2.1.6`** | Мягкий handover и `mirrlyengine v6.1.0` | Мягкое переподключение `SoftHandoverReconnect` при смене сети без разрыва активных сессий, неблокирующий старт прокси в `PreflightDiagnosticsEngine` с асинхронной калибровкой Автопилота, обновление `libmirrlyengine.so` до `v6.1.0` (4 ABI, схема кэша Автопилота `v3`, идемпотентный `SetCfProxyConfig`), удаление залипания `force_mobile_mode_enabled` с однократной миграцией и прогрев `WsPool` после калибровки. |
 | **`v2.1.7`** | Исправление шторки приложений `MirrlyDev` | Перевод `MirrlyEcosystemSheet` на `MirrlyModalBottomSheet` с размытием фона без перекрытия верхней панелью, контурная группировка разделов без лишних бейджей и залитых карточек, кнопка `На ПК` оставлена только для приложений Windows, для Android и кроссплатформенных проектов добавлена кнопка `Поделиться`, переход по внешним ссылкам переведён на `ExternalLinkConfirmDialog`, с кнопки на главном экране убрана подпись `ПК`. |
+| **`v2.1.8`** | Исправление обновлятора, защита внешнего VPN и конфликт портов | Убрана ложная выдача обновлений в `UpdateChecker`/`UpdateManager` (приоритет `versionCode`, официальный `digest` из GitHub API, санитарные имена `.apk`, атомарная загрузка через `.part`, лимит 150 МБ и обновление прав установки на `ON_RESUME`), устранено самопроизвольное отключение сторонних VPN включая split-tunnel (`allNetworks`, `hasSafeVpnPermission`, `isAnyOurVpnRunning`, шлюз `EXTRA_USER_CONFIRMED_REPLACE` и шторка `ExternalVpnConflictSheet`), а в `PortConflictSheet` основным действием стало переключение на свободные порты без остановки других приложений. |
 
 ---
 

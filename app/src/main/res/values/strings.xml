@@ -1320,10 +1320,10 @@
     <string name="update_downloading_reinstall">Скачивание пакета для переустановки...</string>
     <string name="update_eta_seconds">~%1$d сек</string>
     <string name="update_eta_mins_secs">~%1$d мин %2$d сек</string>
-    <string name="update_verifying_signature">Проверка SHA-256 отпечатка и цифровой подписи...</string>
+    <string name="update_verifying_signature">Проверка APK и цифровой подписи...</string>
     <string name="update_download_error">Ошибка скачивания</string>
     <string name="update_btn_download_browser">Скачать через браузер</string>
-    <string name="update_verified_success">Файл верифицирован (SHA-256 OK)</string>
+    <string name="update_verified_success">APK готов к установке</string>
     <string name="update_install_cta_hint">Нажмите кнопку ниже для запуска установки пакета Android.</string>
     <string name="update_btn_download_install">Скачать и установить %1$s (v%2$s)</string>
     <string name="update_btn_reinstall">Переустановить %1$s (v%2$s)</string>
@@ -2087,11 +2087,17 @@
     <string name="schedule_disabled">Расписание выключено</string>
     <string name="update_err_http">Ошибка загрузки HTTP %1$d</string>
     <string name="update_err_empty_response">Пустой ответ сервера</string>
-    <string name="update_err_size_limit">Превышен допустимый размер файла обновления (макс. 100 МБ)</string>
-    <string name="update_err_size_limit_stopped">Превышен лимит размера файла (>100 МБ). Загрузка остановлена.</string>
-    <string name="update_err_sha_mismatch">Ошибка целостности файла: SHA-256 не совпадает с официальным релизом!</string>
+    <string name="update_err_size_limit">Превышен допустимый размер файла обновления (макс. 150 МБ)</string>
+    <string name="update_err_size_limit_stopped">Превышен лимит размера файла (>150 МБ). Загрузка остановлена.</string>
+    <string name="update_err_incomplete_download">Загрузка прервана: файл скачался не полностью. Повторите попытку.</string>
+    <string name="update_err_sha_mismatch">Ошибка целостности файла: SHA-256 не совпадает с данными релиза GitHub.</string>
     <string name="update_err_corrupt_apk">Повреждённый файл: архив не является корректным Android APK</string>
-    <string name="update_err_signature_mismatch">Ошибка безопасности: цифровая подпись APK не совпадает с официальным ключом разработчика!</string>
+    <string name="update_err_package_mismatch">Скачанный APK относится к другому пакету и не может заменить текущее приложение.</string>
+    <string name="update_err_downgrade">Скачанный APK имеет более старую версию, чем уже установленная.</string>
+    <string name="update_err_signature_conflict">Установленная сборка подписана другим ключом. Удалите старую версию перед установкой официальной.</string>
+    <string name="update_err_signature_mismatch">Ошибка безопасности: цифровая подпись APK не совпадает с официальным ключом разработчика.</string>
+    <string name="update_err_launch_installer">Не удалось открыть установщик Android. Попробуйте скачать файл через браузер.</string>
+    <string name="update_btn_preparing">Подготовка...</string>
     <string name="update_err_dns_blocked">Сбой DNS (блокировка провайдера): Сервер CDN GitHub (release-assets.githubusercontent.com) заблокирован или недоступен. Включите прокси/VPN или используйте скачивание через браузер.</string>
     <string name="update_err_network">Ошибка сети: %1$s</string>
     <string name="update_err_unknown">Неизвестная ошибка</string>
@@ -3262,7 +3268,7 @@
 
     <!-- Port Conflict Detection & Diagnostics -->
     <string name="port_conflict_notif_title">Конфликт портов прокси</string>
-    <string name="port_conflict_notif_body_with_apps">Порты %1$s заняты. Отключите прокси в %2$s или смените порт в Mirrly.</string>
+    <string name="port_conflict_notif_body_with_apps">Порты %1$s заняты · %2$s. Mirrly не останавливает другие приложения — выберите свободные порты.</string>
     <string name="port_conflict_notif_body_generic">Порты %1$s уже используются другим приложением. Нажмите для диагностики.</string>
     <string name="port_conflict_preflight_status">Порт %1$d занят другим приложением</string>
     <string name="port_conflict_start_failed_generic">Не удалось запустить локальный прокси</string>
@@ -3281,10 +3287,10 @@
     <string name="port_conflict_listener_proto_tcp">Порт активно прослушивается на %1$s</string>
     <string name="port_conflict_listener_proto_unknown">Адрес уже занят на %1$s</string>
     <string name="port_conflict_section_apps">ПРИЛОЖЕНИЯ С ПРОКСИ</string>
-    <string name="port_conflict_ask_disable_exact">Отключите прокси в найденном приложении и вернитесь в Mirrly.</string>
-    <string name="port_conflict_ask_disable_candidates">Отключите прокси или туннель в одном из найденных приложений, затем вернитесь в Mirrly.</string>
-    <string name="port_conflict_no_apps_found">Android ограничивает просмотр владельца сокетов без root. Отключите сторонний прокси или VPN на устройстве либо подберите свободные порты.</string>
-    <string name="port_conflict_active_vpn_note">На устройстве активен системный VPN</string>
+    <string name="port_conflict_ask_disable_exact">Mirrly не останавливает другие приложения. Переключите Mirrly на свободные порты кнопкой ниже или вручную измените настройки указанного приложения.</string>
+    <string name="port_conflict_ask_disable_candidates">Mirrly не останавливает другие приложения и VPN. Переключите Mirrly на свободные порты кнопкой ниже или вручную проверьте приложения из списка.</string>
+    <string name="port_conflict_no_apps_found">Android скрывает владельца сокетов без root. Mirrly не останавливает другие приложения или VPN — нажмите кнопку ниже, чтобы подобрать свободные порты.</string>
+    <string name="port_conflict_active_vpn_note">На устройстве активен другой VPN — Mirrly не отключает его. MTProto и SOCKS5 работают рядом на свободных портах.</string>
     <string name="port_conflict_reason_exact">Подтвержденный владелец сокета</string>
     <string name="port_conflict_reason_port_match">Совпадение по портам · %1$s</string>
     <string name="port_conflict_reason_installed">Установлен прокси или VPN-клиент</string>
@@ -3299,6 +3305,14 @@
     <string name="port_conflict_resolved_ports_summary">Свободны порты: MTProto %1$d · SOCKS5 %2$d</string>
     <string name="port_conflict_toast_ports_updated">Порты обновлены: %1$s</string>
     <string name="port_conflict_toast_no_free_port">Не удалось подобрать свободный порт автоматически</string>
+    <string name="port_conflict_port_suggestion">Свободный порт: %1$d → %2$d</string>
+    <string name="port_conflict_btn_auto_ports_preview">Переключить на свободные · %1$s</string>
+    <string name="external_vpn_conflict_title">Активен другой VPN</string>
+    <string name="external_vpn_conflict_subtitle">Android допускает только один системный VPN одновременно</string>
+    <string name="external_vpn_conflict_body">Запуск Mirrly VPN остановит текущий сторонний VPN на устройстве. Без вашего подтверждения Mirrly не отключает другие VPN.</string>
+    <string name="external_vpn_conflict_proxy_note">Режимы MTProto и SOCKS5 работают параллельно с другим VPN и не требуют его отключения.</string>
+    <string name="external_vpn_conflict_btn_replace">Заменить VPN и подключить Mirrly</string>
+    <string name="external_vpn_conflict_btn_keep">Оставить текущий VPN</string>
 
     <!-- Media Rescue & Anti-Block Settings -->
     <string name="settings_category_media">Медиа</string>

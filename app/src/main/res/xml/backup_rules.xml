@@ -8,7 +8,7 @@
 
     <!-- Исключаем кэш, историю трекинга запросов и служебные файлы апдейтера -->
     <exclude domain="sharedpref" path="worker_request_tracker.xml" />
-    <exclude domain="sharedpref" path="update_manager_prefs.xml" />
+    <exclude domain="sharedpref" path="mirrly_update_prefs.xml" />
     <exclude domain="cache" path="." />
     <exclude domain="no_backup" path="." />
 </full-backup-content>

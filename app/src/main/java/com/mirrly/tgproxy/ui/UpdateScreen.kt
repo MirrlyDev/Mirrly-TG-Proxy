@@ -29,7 +29,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -82,38 +85,38 @@ fun UpdateScreen(
     }
     val devicePrimaryType = remember(supportedAbis) { ApkType.fromAbis(supportedAbis) }
 
-    // ── Default Fallback Assets for Current Version (download URLs only, no hardcoded hashes) ──
+    // ── Default Fallback Assets for Current Version (matches GitHub-sanitized asset filenames) ──
     val defaultReleaseAssets = remember {
         val ver = com.mirrly.tgproxy.core.UpdateChecker.cleanVersionString(com.mirrly.tgproxy.BuildConfig.VERSION_NAME)
         val code = com.mirrly.tgproxy.BuildConfig.VERSION_CODE
         listOf(
             ReleaseApkAsset(
-                name = "MTGP [$ver+$code] [arm64-v8a].apk",
-                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Barm64-v8a%5D.apk",
+                name = "MTGP-$ver+$code-arm64-v8a.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP-$ver%2B$code-arm64-v8a.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.ARM64
             ),
             ReleaseApkAsset(
-                name = "MTGP [$ver+$code] [universal].apk",
-                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Buniversal%5D.apk",
+                name = "MTGP-$ver+$code-universal.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP-$ver%2B$code-universal.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.UNIVERSAL
             ),
             ReleaseApkAsset(
-                name = "MTGP [$ver+$code] [armeabi-v7a].apk",
-                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Barmeabi-v7a%5D.apk",
+                name = "MTGP-$ver+$code-armeabi-v7a.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP-$ver%2B$code-armeabi-v7a.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.ARM_V7
             ),
             ReleaseApkAsset(
-                name = "MTGP [$ver+$code] [x86_64].apk",
-                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Bx86_64%5D.apk",
+                name = "MTGP-$ver+$code-x86_64.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP-$ver%2B$code-x86_64.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.X86_64
             ),
             ReleaseApkAsset(
-                name = "MTGP [$ver+$code] [x86].apk",
-                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP%20%5B$ver%2B$code%5D%20%5Bx86%5D.apk",
+                name = "MTGP-$ver+$code-x86.apk",
+                downloadUrl = "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/download/v$ver/MTGP-$ver%2B$code-x86.apk",
                 sizeBytes = 0L,
                 apkType = ApkType.X86
             )
@@ -121,10 +124,18 @@ fun UpdateScreen(
     }
 
     val activeReleaseInfo = releaseInfo
+    val currentAppVerClean = com.mirrly.tgproxy.core.UpdateChecker.cleanVersionString(com.mirrly.tgproxy.BuildConfig.VERSION_NAME)
+    val currentAppCode = com.mirrly.tgproxy.BuildConfig.VERSION_CODE
+    val infoMatchesCurrent = activeReleaseInfo != null && (
+        (activeReleaseInfo.versionCode != null && activeReleaseInfo.versionCode == currentAppCode) ||
+            (activeReleaseInfo.versionCode == null && com.mirrly.tgproxy.core.UpdateChecker.cleanVersionString(activeReleaseInfo.versionName) == currentAppVerClean)
+        )
 
-    val availableAssets = remember(activeReleaseInfo, defaultReleaseAssets) {
-        if (activeReleaseInfo?.isUpdateAvailable == true && !activeReleaseInfo.apkAssets.isNullOrEmpty()) {
-            activeReleaseInfo.apkAssets
+    val availableAssets = remember(activeReleaseInfo, defaultReleaseAssets, infoMatchesCurrent) {
+        if ((activeReleaseInfo?.isUpdateAvailable == true || infoMatchesCurrent) &&
+            !activeReleaseInfo?.apkAssets.isNullOrEmpty()
+        ) {
+            activeReleaseInfo!!.apkAssets
         } else {
             defaultReleaseAssets
         }
@@ -149,6 +160,80 @@ fun UpdateScreen(
 
     var pendingRedirectUrl by remember { mutableStateOf<String?>(null) }
     var showApkTypeDialog by remember { mutableStateOf(false) }
+    var isPreparingDownload by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var canInstall by remember(context) { mutableStateOf(UpdateDownloader.canInstallPackages(context)) }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canInstall = UpdateDownloader.canInstallPackages(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val launchSelectedDownload: () -> Unit = {
+        if (!isPreparingDownload && !UpdateDownloader.isBusy()) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            val targetAsset = availableAssets.firstOrNull { it.apkType == selectedApkType }
+            val fallbackUrl = targetAsset?.downloadUrl ?: activeReleaseInfo?.downloadUrl
+            val fallbackDigest = targetAsset?.takeIf { it.hasOfficialDigest }?.sha256
+
+            if (!fallbackUrl.isNullOrBlank()) {
+                isPreparingDownload = true
+                coroutineScope.launch {
+                    try {
+                        val freshCheck = if (isUpdateAvail) {
+                            UpdateManager.checkForUpdates(context, notifyIfFound = false, forceRefresh = true)
+                        } else {
+                            null
+                        }
+                        val freshInfo = freshCheck?.getOrNull()
+                        val freshAsset = if (freshInfo?.isUpdateAvailable == true) {
+                            freshInfo.apkAssets.firstOrNull { it.apkType == selectedApkType }
+                        } else {
+                            null
+                        }
+                        val finalUrl = freshAsset?.downloadUrl ?: fallbackUrl
+                        val finalDigest = if (freshAsset != null) {
+                            freshAsset.takeIf { it.hasOfficialDigest }?.sha256
+                        } else {
+                            fallbackDigest
+                        }
+                        val finalVerName = if (freshInfo?.isUpdateAvailable == true) {
+                            freshInfo.versionName
+                        } else if (isUpdateAvail) {
+                            activeReleaseInfo?.versionName.orEmpty().ifBlank { currentAppVerClean }
+                        } else {
+                            currentAppVerClean
+                        }
+                        val finalVerCode = if (freshInfo?.isUpdateAvailable == true) {
+                            freshInfo.versionCode
+                        } else if (isUpdateAvail) {
+                            activeReleaseInfo?.versionCode
+                        } else {
+                            currentAppCode
+                        }
+                        UpdateDownloader.startDownload(
+                            context = context,
+                            downloadUrl = finalUrl,
+                            expectedOfficialDigestSha256 = finalDigest,
+                            versionName = finalVerName,
+                            versionCode = finalVerCode
+                        )
+                    } finally {
+                        isPreparingDownload = false
+                    }
+                }
+            } else {
+                pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
+            }
+        }
+    }
 
     if (pendingRedirectUrl != null) {
         ExternalLinkConfirmDialog(
@@ -705,7 +790,11 @@ fun UpdateScreen(
                                     Button(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            val url = releaseInfo?.downloadUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/latest"
+                                            val selectedAssetUrl = availableAssets.firstOrNull { it.apkType == selectedApkType }?.downloadUrl
+                                            val url = selectedAssetUrl
+                                                ?: activeReleaseInfo?.downloadUrl
+                                                ?: activeReleaseInfo?.htmlUrl
+                                                ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases/latest"
                                             pendingRedirectUrl = url
                                         },
                                         modifier = Modifier
@@ -773,45 +862,8 @@ fun UpdateScreen(
                                     if (isAvail) {
                                         // Primary Button: Download & Install (Transparent with orange neon outline)
                                         Button(
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                val targetAsset = availableAssets.firstOrNull { it.apkType == selectedApkType }
-                                                val url = targetAsset?.downloadUrl ?: activeReleaseInfo?.downloadUrl
-                                                val expectedSha = targetAsset?.sha256 ?: activeReleaseInfo?.expectedSha256
-                                                val shaList = if (!expectedSha.isNullOrBlank()) {
-                                                    listOf(expectedSha) + activeReleaseInfo?.expectedSha256List.orEmpty()
-                                                } else {
-                                                    activeReleaseInfo?.expectedSha256List.orEmpty()
-                                                }
-
-                                                if (!url.isNullOrBlank()) {
-                                                    coroutineScope.launch {
-                                                        // Auto Force-Refresh: fetch fresh GitHub release notes without ETag (no-cache)
-                                                        val freshCheck = UpdateManager.checkForUpdates(context, notifyIfFound = false, forceRefresh = true)
-                                                        val freshInfo = freshCheck.getOrNull()
-                                                        val freshAsset = freshInfo?.apkAssets?.firstOrNull { it.apkType == selectedApkType }
-                                                        val finalUrl = freshAsset?.downloadUrl ?: url
-                                                        val freshSha = freshAsset?.sha256 ?: freshInfo?.expectedSha256
-                                                        val finalShaList = if (!freshSha.isNullOrBlank()) {
-                                                            listOf(freshSha) + freshInfo?.expectedSha256List.orEmpty()
-                                                        } else if (freshInfo != null && freshInfo.expectedSha256List.isNotEmpty()) {
-                                                            freshInfo.expectedSha256List
-                                                        } else {
-                                                            shaList
-                                                        }
-
-                                                        UpdateDownloader.downloadAndVerifyApk(
-                                                            context = context,
-                                                            downloadUrl = finalUrl,
-                                                            expectedSha256List = finalShaList,
-                                                            versionName = freshInfo?.versionName ?: activeReleaseInfo?.versionName.orEmpty(),
-                                                            fileName = freshAsset?.name ?: targetAsset?.name
-                                                        )
-                                                    }
-                                                } else {
-                                                    pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
-                                                }
-                                            },
+                                            onClick = launchSelectedDownload,
+                                            enabled = !isPreparingDownload,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color.Transparent,
                                                 contentColor = Color(0xFFFFB703)
@@ -827,14 +879,26 @@ fun UpdateScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                MirrlyIcon(
-                                                    id = R.drawable.ic_arrow_down,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFFFFB703),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                if (isPreparingDownload) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(16.dp),
+                                                        color = Color(0xFFFFB703),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else {
+                                                    MirrlyIcon(
+                                                        id = R.drawable.ic_arrow_down,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFFFFB703),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                                 Text(
-                                                    text = stringResource(R.string.update_btn_download_install, selectedApkType.title, activeReleaseInfo?.versionName ?: ""),
+                                                    text = if (isPreparingDownload) {
+                                                        stringResource(R.string.update_btn_preparing)
+                                                    } else {
+                                                        stringResource(R.string.update_btn_download_install, selectedApkType.title, activeReleaseInfo?.versionName ?: "")
+                                                    },
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.5.sp
                                                 )
@@ -843,45 +907,8 @@ fun UpdateScreen(
                                     } else {
                                         // Primary Button for Up-to-Date state: Reinstall Application
                                         Button(
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                val targetAsset = availableAssets.firstOrNull { it.apkType == selectedApkType }
-                                                val url = targetAsset?.downloadUrl ?: activeReleaseInfo?.downloadUrl
-                                                val expectedSha = targetAsset?.sha256 ?: activeReleaseInfo?.expectedSha256
-                                                val shaList = if (!expectedSha.isNullOrBlank()) {
-                                                    listOf(expectedSha) + activeReleaseInfo?.expectedSha256List.orEmpty()
-                                                } else {
-                                                    activeReleaseInfo?.expectedSha256List.orEmpty()
-                                                }
-
-                                                if (!url.isNullOrBlank()) {
-                                                    coroutineScope.launch {
-                                                        // Auto Force-Refresh: fetch fresh GitHub release notes without ETag (no-cache)
-                                                        val freshCheck = UpdateManager.checkForUpdates(context, notifyIfFound = false, forceRefresh = true)
-                                                        val freshInfo = freshCheck.getOrNull()
-                                                        val freshAsset = freshInfo?.apkAssets?.firstOrNull { it.apkType == selectedApkType }
-                                                        val finalUrl = freshAsset?.downloadUrl ?: url
-                                                        val freshSha = freshAsset?.sha256 ?: freshInfo?.expectedSha256
-                                                        val finalShaList = if (!freshSha.isNullOrBlank()) {
-                                                            listOf(freshSha) + freshInfo?.expectedSha256List.orEmpty()
-                                                        } else if (freshInfo != null && freshInfo.expectedSha256List.isNotEmpty()) {
-                                                            freshInfo.expectedSha256List
-                                                        } else {
-                                                            shaList
-                                                        }
-
-                                                        UpdateDownloader.downloadAndVerifyApk(
-                                                            context = context,
-                                                            downloadUrl = finalUrl,
-                                                            expectedSha256List = finalShaList,
-                                                            versionName = freshInfo?.versionName ?: currentAppVer,
-                                                            fileName = freshAsset?.name ?: targetAsset?.name
-                                                        )
-                                                    }
-                                                } else {
-                                                    pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
-                                                }
-                                            },
+                                            onClick = launchSelectedDownload,
+                                            enabled = !isPreparingDownload,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color.Transparent,
                                                 contentColor = ActiveGreenLed
@@ -897,14 +924,26 @@ fun UpdateScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                MirrlyIcon(
-                                                    id = R.drawable.ic_refresh,
-                                                    contentDescription = null,
-                                                    tint = ActiveGreenLed,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                if (isPreparingDownload) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(16.dp),
+                                                        color = ActiveGreenLed,
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else {
+                                                    MirrlyIcon(
+                                                        id = R.drawable.ic_refresh,
+                                                        contentDescription = null,
+                                                        tint = ActiveGreenLed,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                                 Text(
-                                                    text = stringResource(R.string.update_btn_reinstall, selectedApkType.title, currentAppVer),
+                                                    text = if (isPreparingDownload) {
+                                                        stringResource(R.string.update_btn_preparing)
+                                                    } else {
+                                                        stringResource(R.string.update_btn_reinstall, selectedApkType.title, currentAppVer)
+                                                    },
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.5.sp
                                                 )
@@ -1054,12 +1093,20 @@ fun UpdateScreen(
                                 }
 
                                 is DownloadStatus.ReadyToInstall -> {
-                                    val canInstall = remember(context) { UpdateDownloader.canInstallPackages(context) }
                                     Button(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            if (UpdateDownloader.canInstallPackages(context)) {
-                                                UpdateDownloader.triggerInstall(context, status.file)
+                                            val hasPermission = UpdateDownloader.canInstallPackages(context)
+                                            canInstall = hasPermission
+                                            if (hasPermission) {
+                                                val launched = UpdateDownloader.triggerInstall(context, status.file)
+                                                if (!launched) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.update_err_launch_installer),
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
                                             } else {
                                                 UpdateDownloader.openInstallPermissionSettings(context)
                                             }
@@ -1107,45 +1154,8 @@ fun UpdateScreen(
 
                                 is DownloadStatus.Error -> {
                                     Button(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            val targetAsset = availableAssets.firstOrNull { it.apkType == selectedApkType }
-                                            val validUrl = targetAsset?.downloadUrl ?: activeReleaseInfo?.downloadUrl
-                                            val expectedSha = targetAsset?.sha256 ?: activeReleaseInfo?.expectedSha256
-                                            val shaList = if (!expectedSha.isNullOrBlank()) {
-                                                listOf(expectedSha) + activeReleaseInfo?.expectedSha256List.orEmpty()
-                                            } else {
-                                                activeReleaseInfo?.expectedSha256List.orEmpty()
-                                            }
-
-                                            if (!validUrl.isNullOrBlank()) {
-                                                coroutineScope.launch {
-                                                    // Auto Force-Refresh on retry: fetch fresh GitHub release notes without ETag (no-cache)
-                                                    val freshCheck = UpdateManager.checkForUpdates(context, notifyIfFound = false, forceRefresh = true)
-                                                    val freshInfo = freshCheck.getOrNull()
-                                                    val freshAsset = freshInfo?.apkAssets?.firstOrNull { it.apkType == selectedApkType }
-                                                    val finalUrl = freshAsset?.downloadUrl ?: validUrl
-                                                    val freshSha = freshAsset?.sha256 ?: freshInfo?.expectedSha256
-                                                    val finalShaList = if (!freshSha.isNullOrBlank()) {
-                                                        listOf(freshSha) + freshInfo?.expectedSha256List.orEmpty()
-                                                    } else if (freshInfo != null && freshInfo.expectedSha256List.isNotEmpty()) {
-                                                        freshInfo.expectedSha256List
-                                                    } else {
-                                                        shaList
-                                                    }
-
-                                                    UpdateDownloader.downloadAndVerifyApk(
-                                                        context = context,
-                                                        downloadUrl = finalUrl,
-                                                        expectedSha256List = finalShaList,
-                                                        versionName = freshInfo?.versionName ?: activeReleaseInfo?.versionName.orEmpty(),
-                                                        fileName = freshAsset?.name ?: targetAsset?.name
-                                                    )
-                                                }
-                                            } else {
-                                                pendingRedirectUrl = activeReleaseInfo?.htmlUrl ?: "https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases"
-                                            }
-                                        },
+                                        onClick = launchSelectedDownload,
+                                        enabled = !isPreparingDownload,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color.Transparent,
                                             contentColor = ActiveGreenLed
@@ -1158,7 +1168,11 @@ fun UpdateScreen(
                                             .springPress()
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.update_btn_retry_download, selectedApkType.title),
+                                            text = if (isPreparingDownload) {
+                                                stringResource(R.string.update_btn_preparing)
+                                            } else {
+                                                stringResource(R.string.update_btn_retry_download, selectedApkType.title)
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )

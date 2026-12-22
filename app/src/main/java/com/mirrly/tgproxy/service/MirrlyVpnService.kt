@@ -101,6 +101,7 @@ class MirrlyVpnService : VpnService() {
         const val ACTION_STOP = "com.mirrly.tgproxy.VPN_STOP"
         const val ACTION_RESTART = "com.mirrly.tgproxy.VPN_RESTART"
         private const val EXTRA_STARTED_AS_FOREGROUND = "mirrly_vpn_started_as_foreground"
+        const val EXTRA_USER_CONFIRMED_REPLACE = "mirrly_user_confirmed_vpn_replace"
 
         val vpnGeneration = AtomicLong(0L)
 
@@ -122,12 +123,13 @@ class MirrlyVpnService : VpnService() {
             }
         }
 
-        fun start(context: Context) {
+        fun start(context: Context, userConfirmedReplace: Boolean = false) {
             updateState(VpnInternalState.PREPARING)
             val useFgs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             val intent = Intent(context, MirrlyVpnService::class.java).apply {
                 action = ACTION_START
                 if (useFgs) putExtra(EXTRA_STARTED_AS_FOREGROUND, true)
+                if (userConfirmedReplace) putExtra(EXTRA_USER_CONFIRMED_REPLACE, true)
             }
             try {
                 if (useFgs) {
@@ -365,7 +367,10 @@ class MirrlyVpnService : VpnService() {
             return START_NOT_STICKY
         }
         when (action) {
-            ACTION_START -> startVpn()
+            ACTION_START -> {
+                val userConfirmed = intent?.getBooleanExtra(EXTRA_USER_CONFIRMED_REPLACE, false) == true
+                startVpn(userConfirmedReplace = userConfirmed)
+            }
             ACTION_STOP -> stopVpn()
             ACTION_RESTART -> restartVpn()
             else -> {
@@ -454,7 +459,7 @@ class MirrlyVpnService : VpnService() {
                 isResetting.set(false)
 
                 withContext(Dispatchers.Main) {
-                    startVpn()
+                    startVpn(userConfirmedReplace = true)
                 }
             } finally {
                 isResetting.set(false)
@@ -463,12 +468,30 @@ class MirrlyVpnService : VpnService() {
     }
 
 
-    private fun startVpn() {
+    private fun startVpn(userConfirmedReplace: Boolean = false) {
         ProxyResurrectionManager.cancelImmediateResurrection(this)
         if (tunHolder != null && !tunHolder!!.isClosed()) {
             AppLogger.d(TAG, "VPN уже поднят и активен, повторный запуск пропущен")
             MirrlyApplication.instance.prefsManager.setVpnModeEnabled(true)
             updateState(VpnInternalState.RUNNING)
+            return
+        }
+
+        val externalVpn = ProxyResurrectionManager.isExternalSystemVpnActive(this, isOurVpnRunning = false)
+        val hasPerm = ProxyResurrectionManager.hasSafeVpnPermission(this)
+        if (ProxyResurrectionManager.shouldBlockVpnStart(
+                isAlreadyActive = false,
+                hasVpnPermission = hasPerm,
+                hasExternalVpn = externalVpn,
+                userConfirmedReplace = userConfirmedReplace
+            )
+        ) {
+            AppLogger.w(TAG, "Блокирован неподтвержденный запуск MirrlyVpnService (hasPerm=$hasPerm, externalVpn=$externalVpn, confirmed=$userConfirmedReplace)")
+            MirrlyApplication.instance.prefsManager.setVpnModeEnabled(false)
+            ProxyResurrectionManager.cancelIfNoActiveServices(this)
+            updateState(VpnInternalState.IDLE)
+            stopForegroundSafely()
+            stopSelf()
             return
         }
 
@@ -1169,8 +1192,9 @@ class MirrlyVpnService : VpnService() {
         } catch (_: Exception) {}
         val app = MirrlyApplication.instance
         if (app.prefsManager.isVpnModeEnabled() && _vpnStatus.value.isRunning) {
-            if (VpnService.prepare(this) != null) {
-                AppLogger.w(TAG, "MirrlyVpnService destroyed after VPN permission revocation; clearing active flag instead of resurrecting")
+            val externalVpn = ProxyResurrectionManager.isExternalSystemVpnActive(this, isOurVpnRunning = false)
+            if (VpnService.prepare(this) != null || externalVpn) {
+                AppLogger.w(TAG, "MirrlyVpnService destroyed after VPN permission revocation or external VPN activation (external=$externalVpn); clearing active flag instead of resurrecting")
                 app.prefsManager.setVpnModeEnabled(false)
                 ProxyResurrectionManager.cancelIfNoActiveServices(this)
             } else {

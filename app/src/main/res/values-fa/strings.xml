@@ -1167,10 +1167,10 @@
     <string name="update_downloading_reinstall">Downloading reinstall package...</string>
     <string name="update_eta_seconds">~%1$d sec</string>
     <string name="update_eta_mins_secs">~%1$d min %2$d sec</string>
-    <string name="update_verifying_signature">در حال اعتبارسنجی امضای دیجیتال...</string>
+    <string name="update_verifying_signature">در حال بررسی فایل APK و امضای دیجیتال...</string>
     <string name="update_download_error">دانلود error</string>
     <string name="update_btn_download_browser">دانلود in browser</string>
-    <string name="update_verified_success">فایل تأیید شد (SHA-256 OK)</string>
+    <string name="update_verified_success">فایل APK آماده نصب است</string>
     <string name="update_install_cta_hint">Tap the button below to start Android package installation.</string>
     <string name="update_btn_download_install">دانلود &amp; install %1$s (v%2$s)</string>
     <string name="update_btn_reinstall">Reinstall %1$s (v%2$s)</string>
@@ -2052,11 +2052,17 @@
     <string name="schedule_disabled">Schedule disabled</string>
     <string name="update_err_http">HTTP download error %1$d</string>
     <string name="update_err_empty_response">Empty server response</string>
-    <string name="update_err_size_limit">Update file size exceeds allowable limit (max 100 MB)</string>
-    <string name="update_err_size_limit_stopped">File size limit exceeded (&gt;100 MB). دانلود stopped.</string>
-    <string name="update_err_sha_mismatch">File integrity error: SHA-256 does not match official release!</string>
+    <string name="update_err_size_limit">Update file size exceeds allowable limit (max 150 MB)</string>
+    <string name="update_err_size_limit_stopped">File size limit exceeded (&gt;150 MB). دانلود stopped.</string>
+    <string name="update_err_incomplete_download">Download interrupted: file is incomplete. Please try again.</string>
+    <string name="update_err_sha_mismatch">File integrity error: SHA-256 does not match GitHub release digest.</string>
     <string name="update_err_corrupt_apk">Corrupted file: archive is not a valid Android APK</string>
-    <string name="update_err_signature_mismatch">Security error: APK digital signature does not match official developer key!</string>
+    <string name="update_err_package_mismatch">Downloaded APK has a different package ID and cannot replace this app.</string>
+    <string name="update_err_downgrade">Downloaded APK is older than the currently installed version.</string>
+    <string name="update_err_signature_conflict">Installed build uses a different signing key. Uninstall it before installing the official build.</string>
+    <string name="update_err_signature_mismatch">Security error: APK digital signature does not match the official developer key.</string>
+    <string name="update_err_launch_installer">Could not open Android package installer. Try downloading via browser.</string>
+    <string name="update_btn_preparing">Preparing...</string>
     <string name="update_err_dns_blocked">DNS error (ISP block): GitHub CDN server (release-assets.githubusercontent.com) is blocked or unreachable. Enable proxy/VPN or download via browser.</string>
     <string name="update_err_network">Network error: %1$s</string>
     <string name="update_err_unknown">Unknown error</string>
@@ -3243,7 +3249,7 @@ https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases</string>
 
     <!-- Port Conflict Detection & Diagnostics -->
     <string name="port_conflict_notif_title">تداخل پورت‌های پروکسی</string>
-    <string name="port_conflict_notif_body_with_apps">پورت‌های %1$s اشغال هستند. پروکسی را در %2$s غیرفعال کنید یا پورت را در Mirrly تغییر دهید.</string>
+    <string name="port_conflict_notif_body_with_apps">پورت‌های %1$s اشغال هستند · %2$s. Mirrly برنامه‌های دیگر را متوقف نمی‌کند — پورت‌های آزاد را انتخاب کنید.</string>
     <string name="port_conflict_notif_body_generic">پورت‌های %1$s توسط برنامه دیگری استفاده می‌شوند. برای بررسی ضربه بزنید.</string>
     <string name="port_conflict_preflight_status">پورت %1$d توسط برنامه دیگری اشغال شده است</string>
     <string name="port_conflict_start_failed_generic">راه‌اندازی پروکسی محلی ناموفق بود</string>
@@ -3262,10 +3268,10 @@ https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases</string>
     <string name="port_conflict_listener_proto_tcp">شنونده محلی فعال روی %1$s</string>
     <string name="port_conflict_listener_proto_unknown">نشانی روی %1$s در حال استفاده است</string>
     <string name="port_conflict_section_apps">برنامه‌های پروکسی</string>
-    <string name="port_conflict_ask_disable_exact">پروکسی را در برنامه شناسایی‌شده غیرفعال کرده و به Mirrly بازگردید.</string>
-    <string name="port_conflict_ask_disable_candidates">پروکسی یا تونل را در برنامه‌های زیر غیرفعال کنید و سپس به Mirrly بازگردید.</string>
-    <string name="port_conflict_no_apps_found">اندروید مشاهده مالک سوکت را بدون روت محدود می‌کند. پروکسی یا VPN دیگر را غیرفعال کنید یا پورت آزاد انتخاب نمایید.</string>
-    <string name="port_conflict_active_vpn_note">یک VPN سیستمی هم‌اکنون در دستگاه فعال است</string>
+    <string name="port_conflict_ask_disable_exact">Mirrly برنامه‌های دیگر را متوقف نمی‌کند. پورت‌های Mirrly را به پورت آزاد تغییر دهید یا تنظیمات برنامه شناسایی‌شده را دستی اصلاح کنید.</string>
+    <string name="port_conflict_ask_disable_candidates">Mirrly برنامه‌ها یا VPN دیگر را متوقف نمی‌کند. پورت‌های Mirrly را به پورت آزاد تغییر دهید یا برنامه‌های فهرست را دستی بررسی کنید.</string>
+    <string name="port_conflict_no_apps_found">اندروید مالک سوکت‌ها را بدون روت پنهان می‌کند. Mirrly برنامه‌ها یا VPN دیگر را متوقف نمی‌کند — با دکمه زیر پورت‌های آزاد را انتخاب کنید.</string>
+    <string name="port_conflict_active_vpn_note">یک VPN دیگر فعال است — Mirrly آن را متوقف نمی‌کند. MTProto و SOCKS5 کنار آن روی پورت‌های آزاد کار می‌کنند.</string>
     <string name="port_conflict_reason_exact">مالک تاییدشده سوکت</string>
     <string name="port_conflict_reason_port_match">تطابق پورت · %1$s</string>
     <string name="port_conflict_reason_installed">برنامه پروکسی یا VPN نصب‌شده</string>
@@ -3280,6 +3286,14 @@ https://github.com/MirrlyDev/Mirrly-TG-Proxy/releases</string>
     <string name="port_conflict_resolved_ports_summary">پورت‌های آماده: MTProto %1$d · SOCKS5 %2$d</string>
     <string name="port_conflict_toast_ports_updated">پورت‌ها به‌روزرسانی شد: %1$s</string>
     <string name="port_conflict_toast_no_free_port">یافتن خودکار پورت آزاد ممکن نشد</string>
+    <string name="port_conflict_port_suggestion">پورت آزاد: %1$d ← %2$d</string>
+    <string name="port_conflict_btn_auto_ports_preview">تغییر به پورت آزاد · %1$s</string>
+    <string name="external_vpn_conflict_title">یک VPN دیگر فعال است</string>
+    <string name="external_vpn_conflict_subtitle">اندروید هم‌زمان فقط یک VPN سیستمی فعال مجاز می‌کند</string>
+    <string name="external_vpn_conflict_body">شروع Mirrly VPN باعث توقف VPN خارجی فعال در دستگاه می‌شود. Mirrly بدون تایید شما VPN دیگری را متوقف نمی‌کند.</string>
+    <string name="external_vpn_conflict_proxy_note">حالت‌های MTProto و SOCKS5 هم‌زمان با VPN دیگر کار می‌کنند و نیازی به توقف آن ندارند.</string>
+    <string name="external_vpn_conflict_btn_replace">جایگزینی VPN فعال با Mirrly</string>
+    <string name="external_vpn_conflict_btn_keep">حفظ VPN فعلی</string>
 
     <!-- Media Rescue & Anti-Block Settings -->
     <string name="settings_category_media">رسانه</string>

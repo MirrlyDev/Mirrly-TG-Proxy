@@ -2,6 +2,53 @@
 
 Все важные изменения проекта Mirrly TG Proxy документируются в этом файле.
 
+## [v2.1.8]
+
+Исправлены обновлятор, защита внешнего VPN и конфликт портов.
+
+---
+## 1. Контрольные отпечатки SHA-256
+* **MTGP [2.1.8+38] [universal].apk SHA-256**: `02F27F2A3AC254D9BB44603C4E62535A7A9196424D8DF0516ABEEF0E7990E6E5`
+* **MTGP [2.1.8+38] [arm64-v8a].apk SHA-256**: `B38B1E55587D6855B755439E1CFD6453C888513375F856903D1C7CEDE5D7E471`
+* **MTGP [2.1.8+38] [armeabi-v7a].apk SHA-256**: `19E7971ABFF8FE61D47191CBA66E185C6AFEE47079EBCCC175C6B54E81A2621C`
+* **MTGP [2.1.8+38] [x86_64].apk SHA-256**: `363DA9601E1F53C1078FD394203B68ADE4DC46A6060E73F98705EB75E6B6A31A`
+* **MTGP [2.1.8+38] [x86].apk SHA-256**: `108BBF6AFF006D825C8F315600696440731B3EAE32EFF1CD820259BC197586D5`
+* **SHA-256 подписи (Release)**: `00:32:69:CB:70:12:DF:37:61:E7:D3:92:79:5C:C3:55:02:43:39:A4:B2:1B:3F:B5:75:A4:C9:2B:CC:DD:25:16`
+
+---
+## 2. Назначение установочных пакетов (APK)
+* **MTGP [2.1.8+38] [universal].apk**: Универсальная сборка. Содержит нативные библиотеки под все архитектуры (ARM64, ARMv7, x86, x86_64). Гарантированно подходит для любого Android-устройства. Единый основной файл для автообновлений и публикации.
+* **MTGP [2.1.8+38] [arm64-v8a].apk**: Сборка ARM64. Оптимизирована для большинства современных смартфонов и планшетов (64-битные процессоры ARM). Обладает меньшим размером.
+* **MTGP [2.1.8+38] [armeabi-v7a].apk**: Сборка ARMv7. Для старых 32-битных Android-устройств.
+* **MTGP [2.1.8+38] [x86_64].apk**: Сборка x86_64. Для 64-битных эмуляторов Android (Android Studio, LDPlayer, BlueStacks) и устройств на базах процессоров Intel/AMD.
+* **MTGP [2.1.8+38] [x86].apk**: Сборка x86. Для 32-битных эмуляторов Android x86.
+
+---
+## 3. Ключевые изменения
+### Исправление обновлятора (`UpdateChecker`, `UpdateManager`, `UpdateDownloader`)
+* Удалена устаревшая константа версии `2.1.5`; сравнение сборок переведено на `BuildConfig` с приоритетом `versionCode` над тегом `tag_name`.
+* Добавлено чтение официального поля `digest` из JSON GitHub API, исключена ложная блокировка загрузки при разборе текста релиза; учтены санитарные имена файлов GitHub (`%2B`).
+* Проверка подписи APK при обновлении (`SignatureVerifier.verifyApkForInstall`) использует `signingCertificateHistory.last()` на API 28+, а при ошибке чтения файла делегирует финальную проверку системному установщику Android.
+* Загрузка переведена на атомарный `.part`-файл с ASCII-именем (`mirrly_update_v<code>.apk`), сериализацией через `Mutex`, закрытием ответа через `response.use {}` и лимитом `150 МБ`; исправлена маскировка `SocketTimeoutException` под отмену.
+* Исправлено обновление прав установки из неизвестных источников на `ON_RESUME`, добавлен индикатор подготовки загрузки и очистка `ETag` при отсутствии сохранённого снимка.
+* Имена файлов в `backup_rules.xml` и `data_extraction_rules.xml` приведены к `mirrly_update_prefs.xml`.
+
+### Защита сторонних VPN и совместимость с AmneziaVPN
+* Детекция активного внешнего VPN в `ProxyResurrectionManager` и `PortConflictDetector` теперь проверяет и `activeNetwork`, и `allNetworks`, включая split-tunnel VPN, исключающие Mirrly.
+* Добавлена безопасная проверка `hasSafeVpnPermission` и единая проверка собственных служб `isAnyOurVpnRunning()` (для `MasqueVpnService` и `MirrlyVpnService`).
+* В `MasqueVpnService` и `MirrlyVpnService` добавлен сервисный шлюз `EXTRA_USER_CONFIRMED_REPLACE`: неподтверждённый запуск поверх внешнего VPN или без разрешения блокируется до записи `vpn_mode_enabled = true` и вызова `Builder.establish()`.
+* Автозапуск, сторожевой таймер и `MirrlyBridgeReceiver` не перехватывают активный сторонний VPN; ручной запуск с главного экрана и плитки быстрых настроек (`EXTRA_CONFIRM_VPN_REPLACE`) открывает шторку `ExternalVpnConflictSheet` с предупреждением и напоминанием, что `MTProto` и `SOCKS5` работают рядом с другим VPN.
+
+### Конфликт портов без остановки других приложений
+* В `PortConflictCore` и `PortConflictDetector` добавлено поле `suggestedFreePort` с исключением уже предложенных портов (`reservedSuggestions`).
+* В `PortConflictSheet` основным действием стало переключение на свободные порты с предпросмотром (`:1443 -> :1444`), кнопка перепроверки перенесена во вторичное, тексты `RU`, `EN` и `FA` обновлены без требования отключать сторонние приложения.
+
+### Проверки
+* Выполнены `:core:test`, `:app:testReleaseUnitTest` (включая `UpdateCheckerTest`, `SignatureVerifierTest`, `UpdateDownloaderHelperTest`, `ProxyResurrectionTest` и `ResourceParityTest`) и `:app:assembleRelease`.
+* Все 5 релизных APK подписаны ключом `mirrly-release.jks` (`00:32:69:CB:70:12:DF:37:61:E7:D3:92:79:5C:C3:55:02:43:39:A4:B2:1B:3F:B5:75:A4:C9:2B:CC:DD:25:16`) и прошли `apksigner verify --print-certs` и `zipalign -c -P 16 4`.
+
+---
+
 ## [v2.1.7]
 
 Исправлена шторка приложений MirrlyDev и кнопки по платформам.

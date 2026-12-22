@@ -149,7 +149,12 @@ private class RenderEffectBlurCache(private val density: Float) {
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        const val EXTRA_CONFIRM_VPN_REPLACE = "mirrly_confirm_vpn_replace"
+    }
+
     val testBannerState = mutableStateOf<String?>(null)
+    private val confirmVpnReplaceState = mutableStateOf(false)
     private var onDeepLinkReceived: ((Pair<String, String>) -> Unit)? = null
 
     override fun attachBaseContext(newBase: Context) {
@@ -179,6 +184,7 @@ class MainActivity : ComponentActivity() {
         testBannerState.value = intent.getStringExtra("test_banner")
         handleOAuthReturn(intent)
         handlePortConflictNotificationIntent(intent)
+        handleConfirmVpnReplaceIntent(intent)
         extractWorkerDeepLink(intent)?.let {
             onDeepLinkReceived?.invoke(it)
         }
@@ -192,6 +198,13 @@ class MainActivity : ComponentActivity() {
                     com.mirrly.tgproxy.service.PortConflictMonitor.checkOnAppStartup(applicationContext, force = true)
                 }
             }
+        }
+    }
+
+    private fun handleConfirmVpnReplaceIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_CONFIRM_VPN_REPLACE, false) == true) {
+            intent.removeExtra(EXTRA_CONFIRM_VPN_REPLACE)
+            confirmVpnReplaceState.value = true
         }
     }
 
@@ -228,6 +241,7 @@ class MainActivity : ComponentActivity() {
         testBannerState.value = intent?.getStringExtra("test_banner")
         handleOAuthReturn(intent)
         handlePortConflictNotificationIntent(intent)
+        handleConfirmVpnReplaceIntent(intent)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -471,6 +485,15 @@ class MainActivity : ComponentActivity() {
                 val currentUpdateInfo by com.mirrly.tgproxy.service.UpdateManager.updateState.collectAsState()
                 var globalTouchPoint by remember { mutableStateOf<Offset?>(null) }
                 var isVpnTabActive by remember { mutableStateOf(false) }
+                val confirmVpnReplaceRequest by confirmVpnReplaceState
+                LaunchedEffect(confirmVpnReplaceRequest) {
+                    if (confirmVpnReplaceRequest) {
+                        while (screenStack.size > 1) {
+                            screenStack.removeAt(screenStack.lastIndex)
+                        }
+                        isVpnTabActive = true
+                    }
+                }
                 var onboardingInitialStep by rememberSaveable {
                     mutableIntStateOf(0)
                 }
@@ -1154,6 +1177,8 @@ class MainActivity : ComponentActivity() {
                                 onSettleWorkerManager = onSettleWorkerManager,
                                 isVpnTabActive = isVpnTabActive,
                                 onVpnTabChange = { isVpnTabActive = it },
+                                confirmVpnReplaceRequest = confirmVpnReplaceRequest,
+                                onConsumeConfirmVpnReplace = { confirmVpnReplaceState.value = false },
                                 onOpenTelegramChannel = onOpenTelegramChannel,
                                 isInteractive = (currentScreen == "home" && !showOnboarding && !showAiChat && !isSheetOpen)
                             )

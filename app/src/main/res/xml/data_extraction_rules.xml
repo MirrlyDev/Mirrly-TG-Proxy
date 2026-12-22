@@ -7,7 +7,7 @@
         <!-- Исключаем секреты, токены и временные данные из облачного бэкапа -->
         <exclude domain="sharedpref" path="mirrly_secrets_prefs.xml" />
         <exclude domain="sharedpref" path="worker_request_tracker.xml" />
-        <exclude domain="sharedpref" path="update_manager_prefs.xml" />
+        <exclude domain="sharedpref" path="mirrly_update_prefs.xml" />
         <exclude domain="root" path="cache" />
     </cloud-backup>
 
@@ -17,6 +17,6 @@
         <include domain="sharedpref" path="session_history_prefs.xml" />
         <!-- Исключаем секреты при миграции для защиты и генерации локального уникального секрета -->
         <exclude domain="sharedpref" path="mirrly_secrets_prefs.xml" />
-        <exclude domain="sharedpref" path="update_manager_prefs.xml" />
+        <exclude domain="sharedpref" path="mirrly_update_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

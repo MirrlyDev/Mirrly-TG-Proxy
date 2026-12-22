@@ -13,6 +13,14 @@ enum class SignatureStatus {
     UNOFFICIAL_MODIFIED
 }
 
+enum class ApkSignatureCheckResult {
+    MATCHES_OFFICIAL,
+    MATCHES_INSTALLED,
+    CONFLICT_WITH_INSTALLED,
+    UNVERIFIED_READ_FAILED,
+    MISMATCH_UNOFFICIAL
+}
+
 object SignatureVerifier {
     private const val TAG = "SignatureVerifier"
 
@@ -111,35 +119,67 @@ object SignatureVerifier {
 
     @Suppress("UNUSED_PARAMETER")
     fun verifyApkFile(context: Context, apkFile: File, expectedRemoteHashes: List<String>? = null): SignatureStatus {
+        return when (verifyApkForInstall(context, apkFile)) {
+            ApkSignatureCheckResult.MATCHES_OFFICIAL -> SignatureStatus.OFFICIAL_RELEASE
+            ApkSignatureCheckResult.MATCHES_INSTALLED -> {
+                val isCurrentDebug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                if (isCurrentDebug) SignatureStatus.DEBUG_BUILD else SignatureStatus.OFFICIAL_RELEASE
+            }
+            ApkSignatureCheckResult.CONFLICT_WITH_INSTALLED,
+            ApkSignatureCheckResult.UNVERIFIED_READ_FAILED,
+            ApkSignatureCheckResult.MISMATCH_UNOFFICIAL -> SignatureStatus.UNOFFICIAL_MODIFIED
+        }
+    }
+
+    fun verifyApkForInstall(context: Context, apkFile: File): ApkSignatureCheckResult {
         return try {
-            val signatures = getApkFileSignatures(context, apkFile)
-            if (signatures.isEmpty()) {
-                return SignatureStatus.UNOFFICIAL_MODIFIED
-            }
-
-            val apkSha256WithColons = hashSha256(signatures[0])
-            val apkSha256Clean = apkSha256WithColons.replace(":", "").uppercase()
-
-            val cleanOfficial = getOfficialKeyCleanHex()
-            val isKnownOfficialKey = apkSha256Clean == cleanOfficial
-
-            val isCurrentDebug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-
-            val isMatchingDebugSignature = if (isCurrentDebug) {
-                val currentSignatures = getAppSignatures(context)
-                if (currentSignatures.isNotEmpty()) {
-                    val currentClean = hashSha256(currentSignatures[0]).replace(":", "").uppercase()
-                    currentClean == apkSha256Clean
-                } else false
-            } else false
-
-            when {
-                isKnownOfficialKey -> SignatureStatus.OFFICIAL_RELEASE
-                isMatchingDebugSignature -> SignatureStatus.DEBUG_BUILD
-                else -> SignatureStatus.UNOFFICIAL_MODIFIED
-            }
+            val apkSignatures = getApkFileSignatures(context, apkFile)
+            val installedSignatures = getAppSignatures(context)
+            evaluateApkForInstall(
+                apkSignatures = apkSignatures,
+                installedSignatures = installedSignatures
+            )
         } catch (_: Exception) {
-            SignatureStatus.UNOFFICIAL_MODIFIED
+            ApkSignatureCheckResult.UNVERIFIED_READ_FAILED
+        }
+    }
+
+    internal fun evaluateApkForInstall(
+        apkSignatures: List<ByteArray>,
+        installedSignatures: List<ByteArray>,
+        expectedOfficialHex: String = getOfficialKeyCleanHex()
+    ): ApkSignatureCheckResult {
+        if (apkSignatures.isEmpty()) {
+            return ApkSignatureCheckResult.UNVERIFIED_READ_FAILED
+        }
+        val normalizedExpected = expectedOfficialHex.replace(":", "").trim().uppercase(Locale.US)
+        val apkHashes = apkSignatures.map { hashSha256(it).replace(":", "").uppercase(Locale.US) }.toSet()
+        val installedHashes = installedSignatures.map { hashSha256(it).replace(":", "").uppercase(Locale.US) }.toSet()
+
+        val apkMatchesOfficial = normalizedExpected.length == 64 &&
+            apkHashes.isNotEmpty() &&
+            apkHashes.all { it == normalizedExpected }
+        val installedMatchesApk = installedHashes.isNotEmpty() && installedHashes == apkHashes
+
+        return when {
+            installedMatchesApk && apkMatchesOfficial -> ApkSignatureCheckResult.MATCHES_OFFICIAL
+            installedMatchesApk -> ApkSignatureCheckResult.MATCHES_INSTALLED
+            apkMatchesOfficial && installedHashes.isEmpty() -> ApkSignatureCheckResult.MATCHES_OFFICIAL
+            apkMatchesOfficial -> ApkSignatureCheckResult.CONFLICT_WITH_INSTALLED
+            else -> ApkSignatureCheckResult.MISMATCH_UNOFFICIAL
+        }
+    }
+
+    private fun extractSigningCertificates(signingInfo: android.content.pm.SigningInfo): List<ByteArray> {
+        return if (signingInfo.hasMultipleSigners()) {
+            signingInfo.apkContentsSigners.map { it.toByteArray() }
+        } else {
+            val history = signingInfo.signingCertificateHistory
+            if (!history.isNullOrEmpty()) {
+                listOf(history.last().toByteArray())
+            } else {
+                signingInfo.apkContentsSigners?.map { it.toByteArray() } ?: emptyList()
+            }
         }
     }
 
@@ -150,11 +190,7 @@ object SignatureVerifier {
                 val packageInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
                 val signingInfo = packageInfo?.signingInfo
                 if (signingInfo != null) {
-                    if (signingInfo.hasMultipleSigners()) {
-                        signingInfo.apkContentsSigners.map { it.toByteArray() }
-                    } else {
-                        signingInfo.signingCertificateHistory.map { it.toByteArray() }
-                    }
+                    extractSigningCertificates(signingInfo)
                 } else emptyList()
             } else {
                 @Suppress("DEPRECATION")
@@ -190,11 +226,7 @@ object SignatureVerifier {
                 val packageInfo = pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
                 val signingInfo = packageInfo.signingInfo
                 if (signingInfo != null) {
-                    if (signingInfo.hasMultipleSigners()) {
-                        signingInfo.apkContentsSigners.map { it.toByteArray() }
-                    } else {
-                        signingInfo.signingCertificateHistory.map { it.toByteArray() }
-                    }
+                    extractSigningCertificates(signingInfo)
                 } else emptyList()
             } else {
                 @Suppress("DEPRECATION")

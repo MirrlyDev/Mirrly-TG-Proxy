@@ -1,27 +1,34 @@
 package com.mirrly.tgproxy.service
 
-import com.mirrly.tgproxy.R
-
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.mirrly.tgproxy.R
 import com.mirrly.tgproxy.core.AppLogger
-import com.mirrly.tgproxy.core.UpdateChecker
-import com.mirrly.tgproxy.util.SignatureStatus
+import com.mirrly.tgproxy.util.ApkSignatureCheckResult
 import com.mirrly.tgproxy.util.SignatureVerifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -42,9 +49,16 @@ sealed class DownloadStatus {
 object UpdateDownloader {
 
     private const val TAG = "UpdateDownloader"
+    private const val MAX_APK_SIZE_BYTES = 150L * 1024L * 1024L // 150 MB Limit
+    private const val PART_MAX_AGE_MS = 60L * 60L * 1000L // 1 hour
+    private const val APK_MAX_AGE_MS = 24L * 60L * 60L * 1000L // 24 hours
+    private val HEX64_REGEX = Regex("""^[a-fA-F0-9]{64}$""")
+    private val SAFE_NAME_REGEX = Regex("""[^a-zA-Z0-9._-]""")
 
     private val _status = MutableStateFlow<DownloadStatus>(DownloadStatus.Idle)
     val status: StateFlow<DownloadStatus> = _status.asStateFlow()
+
+    private val downloaderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -56,18 +70,107 @@ object UpdateDownloader {
             .build()
     }
 
-    private const val MAX_APK_SIZE_BYTES = 100L * 1024L * 1024L // 100 MB Limit
-
     private val lock = Any()
     @Volatile
     private var isCancelled = false
+    @Volatile
+    private var isRunning = false
     private var activeCall: okhttp3.Call? = null
-    private var currentDownloadFile: File? = null
+    private var activeJob: Job? = null
+    private var currentPartFile: File? = null
+    private var currentDestFile: File? = null
+
+    fun isBusy(): Boolean = isRunning ||
+        _status.value is DownloadStatus.Downloading ||
+        _status.value is DownloadStatus.Verifying
+
+    internal fun sanitizeApkCacheFileName(versionName: String, versionCode: Int?): String {
+        val rawId = if (versionCode != null && versionCode > 0) {
+            "v$versionCode"
+        } else {
+            versionName.trim().ifBlank { "latest" }
+        }
+        val cleanId = SAFE_NAME_REGEX.replace(rawId, "_")
+            .replace(Regex("""\.+"""), "_")
+            .trim('_', '.')
+            .ifBlank { "latest" }
+            .take(40)
+        return "mirrly_update_$cleanId.apk"
+    }
+
+    internal fun isDownloadComplete(totalBytes: Long, downloadedBytes: Long): Boolean {
+        if (downloadedBytes <= 0L) return false
+        return totalBytes <= 0L || downloadedBytes == totalBytes
+    }
+
+    internal fun isUserCancellationError(isCancelled: Boolean, error: Throwable): Boolean {
+        if (isCancelled || error is CancellationException) return true
+        if (error is SocketTimeoutException) return false
+        if (error.message?.contains("Canceled", ignoreCase = true) == true) return true
+        if (error is SocketException && error.message?.contains("Socket closed", ignoreCase = true) == true) {
+            return isCancelled
+        }
+        return false
+    }
+
+    internal fun shouldDeleteCachedApkOnInit(
+        fileVersionCode: Long?,
+        installedVersionCode: Long,
+        fileAgeMs: Long,
+        isPartFile: Boolean,
+        wipeAll: Boolean
+    ): Boolean {
+        if (wipeAll) return true
+        if (isPartFile) return fileAgeMs > PART_MAX_AGE_MS
+        if (fileAgeMs > APK_MAX_AGE_MS) return true
+        if (fileVersionCode != null && installedVersionCode > 0L && fileVersionCode < installedVersionCode) {
+            return true
+        }
+        return false
+    }
+
+    fun startDownload(
+        context: Context,
+        downloadUrl: String,
+        expectedOfficialDigestSha256: String?,
+        versionName: String,
+        versionCode: Int? = null
+    ) {
+        val appContext = context.applicationContext
+        synchronized(lock) {
+            if (isRunning) {
+                AppLogger.i(TAG, "Download already in progress; ignoring duplicate start request.")
+                return
+            }
+            isRunning = true
+            isCancelled = false
+            activeJob = downloaderScope.launch {
+                try {
+                    downloadAndVerifyApkInternal(
+                        context = appContext,
+                        downloadUrl = downloadUrl,
+                        expectedOfficialDigestSha256 = expectedOfficialDigestSha256,
+                        versionName = versionName,
+                        versionCode = versionCode
+                    )
+                } finally {
+                    synchronized(lock) {
+                        isRunning = false
+                        activeJob = null
+                        activeCall = null
+                        currentPartFile = null
+                        currentDestFile = null
+                    }
+                }
+            }
+        }
+    }
 
     fun cancelDownload(logCancellation: Boolean = true) {
         var hadActiveDownload = false
         synchronized(lock) {
-            hadActiveDownload = activeCall != null ||
+            hadActiveDownload = isRunning ||
+                activeCall != null ||
                 _status.value is DownloadStatus.Downloading ||
                 _status.value is DownloadStatus.Verifying
             isCancelled = true
@@ -75,11 +178,14 @@ object UpdateDownloader {
                 activeCall?.cancel()
             } catch (_: Exception) {}
             activeCall = null
+            activeJob?.cancel()
+            activeJob = null
 
-            try {
-                currentDownloadFile?.delete()
-            } catch (_: Exception) {}
-            currentDownloadFile = null
+            runCatching { currentPartFile?.delete() }
+            runCatching { currentDestFile?.delete() }
+            currentPartFile = null
+            currentDestFile = null
+            isRunning = false
 
             _status.value = DownloadStatus.Idle
         }
@@ -92,78 +198,64 @@ object UpdateDownloader {
         cancelDownload(logCancellation = false)
     }
 
-    suspend fun downloadAndVerifyApk(
+    private suspend fun downloadAndVerifyApkInternal(
         context: Context,
         downloadUrl: String,
-        expectedSha256List: List<String>,
+        expectedOfficialDigestSha256: String?,
         versionName: String,
-        fileName: String? = null
+        versionCode: Int?
     ): Boolean {
         return withContext(Dispatchers.IO) {
-            var targetFile: File? = null
-            synchronized(lock) {
-                isCancelled = false
-                activeCall = null
-                currentDownloadFile = null
-            }
+            var partFileRef: File? = null
+            var destFileRef: File? = null
+            val normalizedDigest = expectedOfficialDigestSha256
+                ?.trim()
+                ?.removePrefix("sha256:")
+                ?.removePrefix("SHA256:")
+                ?.replace(":", "")
+                ?.replace(" ", "")
+                ?.uppercase()
+                ?.takeIf { HEX64_REGEX.matches(it) }
 
             try {
                 val apkDir = File(context.cacheDir, "apks").apply {
                     if (!exists()) mkdirs()
                 }
 
-                val safeFileName = if (!fileName.isNullOrBlank() && fileName.endsWith(".apk", ignoreCase = true)) {
-                    fileName
-                } else {
-                    "mirrly_v${versionName.replace(".", "_")}.apk"
-                }
+                val safeFileName = sanitizeApkCacheFileName(versionName, versionCode)
                 val destFile = File(apkDir, safeFileName)
-                targetFile = destFile
+                val partFile = File(apkDir, "$safeFileName.part")
+                destFileRef = destFile
+                partFileRef = partFile
 
-                // ── 1. SMART CACHE VERIFICATION: Instant Install without downloading if valid ──
-                if (destFile.exists() && destFile.length() > 0 && expectedSha256List.isNotEmpty()) {
+                val installedVersionCode = getInstalledVersionCode(context)
+
+                // 1. Smart cache hit: reuse verified APK without re-downloading
+                if (destFile.exists() && destFile.length() > 0L) {
                     _status.value = DownloadStatus.Verifying
-                    val cachedSha = calculateSha256(destFile)
-                    val normalizedCalculated = cachedSha.lowercase().replace(":", "").replace(" ", "")
-                    var cacheMatches = expectedSha256List.any { expected ->
-                        val normalizedExpected = expected.lowercase().replace(":", "").replace(" ", "")
-                        normalizedExpected == normalizedCalculated
+                    val cacheOk = verifyApkCandidate(
+                        context = context,
+                        apkFile = destFile,
+                        expectedDigestHex = normalizedDigest,
+                        requiredVersionCode = versionCode?.takeIf { it > 0 }?.toLong(),
+                        installedVersionCode = installedVersionCode,
+                        emitError = false
+                    )
+                    if (cacheOk) {
+                        AppLogger.i(TAG, "Cache hit for $safeFileName: ready to install.")
+                        _status.value = DownloadStatus.ReadyToInstall(destFile)
+                        return@withContext true
                     }
-                    var cacheShaList = expectedSha256List
-
-                    if (!cacheMatches) {
-                        // Fallback check against fresh release notes before deleting cached file
-                        val freshReleaseResult = UpdateChecker.checkForUpdates(
-                            currentVersion = versionName,
-                            cachedEtag = null
-                        )
-                        val freshInfo = freshReleaseResult.getOrNull()
-                        val freshList = freshInfo?.expectedSha256List.orEmpty()
-                        if (freshList.any { expected ->
-                            val normalizedExpected = expected.lowercase().replace(":", "").replace(" ", "")
-                            normalizedExpected == normalizedCalculated
-                        }) {
-                            cacheMatches = true
-                            cacheShaList = freshList
-                        }
-                    }
-
-                    if (cacheMatches) {
-                        val signatureStatus = SignatureVerifier.verifyApkFile(context, destFile)
-                        val isCurrentDebug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                        val isAccepted = signatureStatus == SignatureStatus.OFFICIAL_RELEASE || (signatureStatus == SignatureStatus.DEBUG_BUILD && isCurrentDebug)
-                        if (isAccepted) {
-                            AppLogger.i(TAG, "Smart Cache HIT for $safeFileName: valid SHA-256 and signature. Instant install.")
-                            _status.value = DownloadStatus.ReadyToInstall(destFile)
-                            return@withContext true
-                        }
-                    }
-                    // Stale or corrupted cache file -> clean up before re-downloading
-                    destFile.delete()
-                } else {
-                    // Cleanup other stale apk files
-                    apkDir.listFiles()?.filter { it.name != safeFileName }?.forEach { runCatching { it.delete() } }
+                    runCatching { destFile.delete() }
                 }
+
+                // Cleanup other stale APK files
+                apkDir.listFiles()?.forEach { file ->
+                    if (file.name != safeFileName && file.name != partFile.name) {
+                        runCatching { file.delete() }
+                    }
+                }
+                runCatching { partFile.delete() }
 
                 _status.value = DownloadStatus.Downloading(0f, 0L, 0L)
 
@@ -175,211 +267,155 @@ object UpdateDownloader {
                 val call = client.newCall(request)
                 synchronized(lock) {
                     if (isCancelled) {
-                        destFile.delete()
                         _status.value = DownloadStatus.Idle
                         return@withContext false
                     }
                     activeCall = call
-                    currentDownloadFile = destFile
+                    currentPartFile = partFile
+                    currentDestFile = destFile
                 }
 
-                val response = call.execute()
-                if (!response.isSuccessful) {
-                    if (isCancelled) {
-                        destFile.delete()
-                        _status.value = DownloadStatus.Idle
-                        return@withContext false
-                    }
-                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_http, response.code))
-                    return@withContext false
-                }
-
-                val body = response.body
-                if (body == null) {
-                    if (isCancelled) {
-                        destFile.delete()
-                        _status.value = DownloadStatus.Idle
-                        return@withContext false
-                    }
-                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_empty_response))
-                    return@withContext false
-                }
-
-                val totalBytes = body.contentLength()
-                if (totalBytes > MAX_APK_SIZE_BYTES) {
-                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_size_limit))
-                    return@withContext false
-                }
-
-                val inputStream = body.byteStream()
-                val outputStream = FileOutputStream(destFile)
-
-                val buffer = ByteArray(16 * 1024)
-                var bytesRead: Int
-                var downloadedBytes = 0L
-
-                var lastEmitTime = 0L
-                var lastSpeedCalcTime = System.currentTimeMillis()
-                var bytesSinceLastCalc = 0L
-                var currentSpeed = 0L
-                var emaSpeed = 0L
-
-                try {
-                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                call.execute().use { response ->
+                    if (!response.isSuccessful) {
                         if (isCancelled) {
-                            outputStream.close()
-                            inputStream.close()
-                            destFile.delete()
                             _status.value = DownloadStatus.Idle
                             return@withContext false
                         }
+                        _status.value = DownloadStatus.Error(context.getString(R.string.update_err_http, response.code))
+                        return@withContext false
+                    }
 
-                        downloadedBytes += bytesRead
-                        bytesSinceLastCalc += bytesRead
-                        if (downloadedBytes > MAX_APK_SIZE_BYTES) {
-                            outputStream.close()
-                            inputStream.close()
-                            destFile.delete()
-                            _status.value = DownloadStatus.Error(context.getString(R.string.update_err_size_limit_stopped))
+                    val body = response.body
+                    if (body == null) {
+                        if (isCancelled) {
+                            _status.value = DownloadStatus.Idle
                             return@withContext false
                         }
-                        outputStream.write(buffer, 0, bytesRead)
-
-                        val now = System.currentTimeMillis()
-                        val timeDiff = now - lastSpeedCalcTime
-                        if (timeDiff >= 250) {
-                            val instantSpeed = (bytesSinceLastCalc * 1000L) / timeDiff
-                            emaSpeed = if (emaSpeed == 0L) instantSpeed else (0.7f * instantSpeed + 0.3f * emaSpeed).toLong()
-                            currentSpeed = emaSpeed
-                            lastSpeedCalcTime = now
-                            bytesSinceLastCalc = 0L
-                        }
-
-                        val isFinished = (totalBytes > 0 && downloadedBytes >= totalBytes)
-                        if (now - lastEmitTime >= 80 || isFinished) {
-                            lastEmitTime = now
-                            val progress = if (totalBytes > 0) {
-                                (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                -1f
-                            }
-
-                            val remainingBytes = if (totalBytes > downloadedBytes) totalBytes - downloadedBytes else 0L
-                            val etaSeconds = if (currentSpeed > 0 && remainingBytes > 0) {
-                                remainingBytes / currentSpeed
-                            } else {
-                                -1L
-                            }
-
-                            if (!isCancelled) {
-                                _status.value = DownloadStatus.Downloading(
-                                    progress = progress,
-                                    downloadedBytes = downloadedBytes,
-                                    totalBytes = totalBytes,
-                                    speedBytesPerSec = currentSpeed,
-                                    etaSeconds = etaSeconds
-                                )
-                            }
-                        }
-                    }
-                } finally {
-                    outputStream.flush()
-                    outputStream.close()
-                    inputStream.close()
-                }
-
-                if (isCancelled) {
-                    destFile.delete()
-                    _status.value = DownloadStatus.Idle
-                    return@withContext false
-                }
-
-                AppLogger.i(TAG, "Download finished: ${destFile.length()} bytes saved to ${destFile.absolutePath}")
-
-                // Step 2: Verification of SHA-256
-                _status.value = DownloadStatus.Verifying
-
-                val calculatedSha256 = calculateSha256(destFile)
-                if (isCancelled) {
-                    destFile.delete()
-                    _status.value = DownloadStatus.Idle
-                    return@withContext false
-                }
-                AppLogger.i(TAG, "Calculated SHA-256: $calculatedSha256")
-
-                var effectiveShaList = expectedSha256List
-                if (expectedSha256List.isNotEmpty()) {
-                    val normalizedCalculated = calculatedSha256.lowercase().replace(":", "").replace(" ", "")
-                    val matches = expectedSha256List.any { expected ->
-                        val normalizedExpected = expected.lowercase().replace(":", "").replace(" ", "")
-                        normalizedExpected == normalizedCalculated
+                        _status.value = DownloadStatus.Error(context.getString(R.string.update_err_empty_response))
+                        return@withContext false
                     }
 
-                    if (!matches) {
-                        AppLogger.w(
-                            TAG,
-                            "SHA-256 mismatch with initial list. Performing fallback Force-Refresh of GitHub release notes..."
-                        )
-                        val freshReleaseResult = UpdateChecker.checkForUpdates(
-                            currentVersion = versionName,
-                            cachedEtag = null
-                        )
-                        val freshInfo = freshReleaseResult.getOrNull()
-                        val freshShaList = freshInfo?.expectedSha256List.orEmpty()
-                        val freshMatches = freshShaList.any { expected ->
-                            val normalizedExpected = expected.lowercase().replace(":", "").replace(" ", "")
-                            normalizedExpected == normalizedCalculated
-                        }
-
-                        if (freshMatches) {
-                            AppLogger.i(TAG, "SHA-256 hash verified successfully after fallback force refresh against GitHub.")
-                            effectiveShaList = freshShaList
-                        } else {
-                            AppLogger.e(
-                                TAG,
-                                "SHA-256 mismatch even after force refresh! Calculated: $normalizedCalculated, Expected list: $expectedSha256List, Fresh list: $freshShaList"
-                            )
-                            destFile.delete()
-                            _status.value = DownloadStatus.Error(context.getString(R.string.update_err_sha_mismatch))
-                            return@withContext false
-                        }
-                    } else {
-                        AppLogger.i(TAG, "SHA-256 hash verified successfully against release notes.")
+                    val totalBytes = body.contentLength()
+                    if (totalBytes > MAX_APK_SIZE_BYTES) {
+                        _status.value = DownloadStatus.Error(context.getString(R.string.update_err_size_limit))
+                        return@withContext false
                     }
-                } else {
-                    AppLogger.w(TAG, "No expected SHA-256 provided in release notes. Skipping strict verification.")
+
+                    val buffer = ByteArray(16 * 1024)
+                    var downloadedBytes = 0L
+                    var lastEmitTime = 0L
+                    var lastSpeedCalcTime = System.currentTimeMillis()
+                    var bytesSinceLastCalc = 0L
+                    var currentSpeed = 0L
+                    var emaSpeed = 0L
+
+                    body.byteStream().use { inputStream ->
+                        FileOutputStream(partFile).use { outputStream ->
+                            var bytesRead: Int
+                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                if (isCancelled) {
+                                    runCatching { partFile.delete() }
+                                    _status.value = DownloadStatus.Idle
+                                    return@withContext false
+                                }
+
+                                downloadedBytes += bytesRead
+                                bytesSinceLastCalc += bytesRead
+                                if (downloadedBytes > MAX_APK_SIZE_BYTES) {
+                                    runCatching { partFile.delete() }
+                                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_size_limit_stopped))
+                                    return@withContext false
+                                }
+                                outputStream.write(buffer, 0, bytesRead)
+
+                                val now = System.currentTimeMillis()
+                                val timeDiff = now - lastSpeedCalcTime
+                                if (timeDiff >= 250) {
+                                    val instantSpeed = (bytesSinceLastCalc * 1000L) / timeDiff
+                                    emaSpeed = if (emaSpeed == 0L) instantSpeed else (0.7f * instantSpeed + 0.3f * emaSpeed).toLong()
+                                    currentSpeed = emaSpeed
+                                    lastSpeedCalcTime = now
+                                    bytesSinceLastCalc = 0L
+                                }
+
+                                val isFinished = (totalBytes > 0 && downloadedBytes >= totalBytes)
+                                if (now - lastEmitTime >= 80 || isFinished) {
+                                    lastEmitTime = now
+                                    val progress = if (totalBytes > 0) {
+                                        (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                    } else {
+                                        -1f
+                                    }
+                                    val remainingBytes = if (totalBytes > downloadedBytes) totalBytes - downloadedBytes else 0L
+                                    val etaSeconds = if (currentSpeed > 0 && remainingBytes > 0) {
+                                        remainingBytes / currentSpeed
+                                    } else {
+                                        -1L
+                                    }
+                                    if (!isCancelled) {
+                                        _status.value = DownloadStatus.Downloading(
+                                            progress = progress,
+                                            downloadedBytes = downloadedBytes,
+                                            totalBytes = totalBytes,
+                                            speedBytesPerSec = currentSpeed,
+                                            etaSeconds = etaSeconds
+                                        )
+                                    }
+                                }
+                            }
+                            outputStream.flush()
+                        }
+                    }
+
+                    if (isCancelled) {
+                        runCatching { partFile.delete() }
+                        _status.value = DownloadStatus.Idle
+                        return@withContext false
+                    }
+
+                    if (!isDownloadComplete(totalBytes, downloadedBytes)) {
+                        AppLogger.e(TAG, "Incomplete APK download: got $downloadedBytes of $totalBytes bytes.")
+                        runCatching { partFile.delete() }
+                        _status.value = DownloadStatus.Error(context.getString(R.string.update_err_incomplete_download))
+                        return@withContext false
+                    }
                 }
 
-                // Step 3: Sanity check that the downloaded file is a valid Android APK archive
-                val archiveInfo = try {
-                    context.packageManager.getPackageArchiveInfo(destFile.absolutePath, 0)
-                } catch (e: Exception) {
-                    AppLogger.e(TAG, "Error checking package archive info: ${e.message}")
-                    null
+                // Atomically promote .part to final clean ASCII APK filename
+                if (destFile.exists()) {
+                    runCatching { destFile.delete() }
                 }
-                if (archiveInfo == null) {
-                    AppLogger.e(TAG, "Downloaded file is not a valid Android APK archive.")
-                    destFile.delete()
+                val promoted = partFile.renameTo(destFile) || runCatching {
+                    partFile.copyTo(destFile, overwrite = true)
+                    partFile.delete()
+                    true
+                }.getOrDefault(false)
+                if (!promoted || !destFile.exists() || destFile.length() == 0L) {
+                    runCatching { partFile.delete() }
+                    runCatching { destFile.delete() }
                     _status.value = DownloadStatus.Error(context.getString(R.string.update_err_corrupt_apk))
                     return@withContext false
                 }
 
+                AppLogger.i(TAG, "Download finished: ${destFile.length()} bytes saved as $safeFileName")
 
-                // Step 4: Cryptographic signature verification of the downloaded APK BEFORE installation
-                val signatureStatus = SignatureVerifier.verifyApkFile(context, destFile)
-                val isCurrentDebug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                val isAccepted = signatureStatus == SignatureStatus.OFFICIAL_RELEASE || (signatureStatus == SignatureStatus.DEBUG_BUILD && isCurrentDebug)
-
-                if (!isAccepted) {
-                    AppLogger.e(TAG, "Downloaded APK signature verification failed! Status: $signatureStatus")
-                    destFile.delete()
-                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_signature_mismatch))
+                // 2. Lightweight verification: optional official API digest + archive + package/version + signing key
+                _status.value = DownloadStatus.Verifying
+                val verified = verifyApkCandidate(
+                    context = context,
+                    apkFile = destFile,
+                    expectedDigestHex = normalizedDigest,
+                    requiredVersionCode = null,
+                    installedVersionCode = installedVersionCode,
+                    emitError = true
+                )
+                if (!verified) {
+                    runCatching { destFile.delete() }
                     return@withContext false
                 }
-                AppLogger.i(TAG, "Downloaded APK digital signature verified successfully: $signatureStatus")
 
                 if (isCancelled) {
-                    destFile.delete()
+                    runCatching { destFile.delete() }
                     _status.value = DownloadStatus.Idle
                     return@withContext false
                 }
@@ -387,29 +423,129 @@ object UpdateDownloader {
                 _status.value = DownloadStatus.ReadyToInstall(destFile)
                 true
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Error downloading update: ${e.message}")
-                runCatching { targetFile?.delete() }
+                runCatching { partFileRef?.delete() }
+                runCatching { destFileRef?.delete() }
 
-                if (isCancelled || e is java.io.InterruptedIOException || e is java.net.SocketException && e.message?.contains("Socket closed", ignoreCase = true) == true || e.message?.contains("Canceled", ignoreCase = true) == true) {
+                if (isUserCancellationError(isCancelled, e)) {
                     AppLogger.i(TAG, "Download cleanly cancelled.")
                     _status.value = DownloadStatus.Idle
                     return@withContext false
                 }
 
+                AppLogger.e(TAG, "Error downloading update: ${e.message ?: e.javaClass.simpleName}")
                 val errMsg = when {
-                    e is java.net.UnknownHostException || e.message?.contains("Unable to resolve host", ignoreCase = true) == true -> {
+                    e is UnknownHostException || e.message?.contains("Unable to resolve host", ignoreCase = true) == true -> {
                         context.getString(R.string.update_err_dns_blocked)
                     }
                     else -> context.getString(R.string.update_err_network, e.localizedMessage ?: context.getString(R.string.update_err_unknown))
                 }
                 _status.value = DownloadStatus.Error(errMsg)
                 false
-            } finally {
-                synchronized(lock) {
-                    activeCall = null
-                    currentDownloadFile = null
-                }
             }
+        }
+    }
+
+    private fun verifyApkCandidate(
+        context: Context,
+        apkFile: File,
+        expectedDigestHex: String?,
+        requiredVersionCode: Long?,
+        installedVersionCode: Long,
+        emitError: Boolean
+    ): Boolean {
+        if (isCancelled) return false
+
+        // Optional single-asset digest from GitHub API JSON (never Markdown regex)
+        if (!expectedDigestHex.isNullOrBlank()) {
+            val calculated = calculateSha256(apkFile).uppercase()
+            if (calculated != expectedDigestHex) {
+                AppLogger.e(TAG, "Official asset digest mismatch. Calculated=$calculated Expected=$expectedDigestHex")
+                if (emitError) {
+                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_sha_mismatch))
+                }
+                return false
+            }
+        }
+
+        val archiveInfo = try {
+            context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Error checking package archive info: ${e.message}")
+            null
+        }
+        if (archiveInfo == null) {
+            AppLogger.e(TAG, "Downloaded file is not a valid Android APK archive.")
+            if (emitError) {
+                _status.value = DownloadStatus.Error(context.getString(R.string.update_err_corrupt_apk))
+            }
+            return false
+        }
+
+        if (archiveInfo.packageName != context.packageName) {
+            AppLogger.e(TAG, "Package name mismatch: archive=${archiveInfo.packageName}, installed=${context.packageName}")
+            if (emitError) {
+                _status.value = DownloadStatus.Error(context.getString(R.string.update_err_package_mismatch))
+            }
+            return false
+        }
+
+        val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archiveInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archiveInfo.versionCode.toLong()
+        }
+
+        if (requiredVersionCode != null && archiveVersionCode != requiredVersionCode) {
+            return false
+        }
+
+        if (installedVersionCode > 0L && archiveVersionCode < installedVersionCode) {
+            AppLogger.e(TAG, "APK downgrade blocked: archive=$archiveVersionCode < installed=$installedVersionCode")
+            if (emitError) {
+                _status.value = DownloadStatus.Error(context.getString(R.string.update_err_downgrade))
+            }
+            return false
+        }
+
+        when (val sigResult = SignatureVerifier.verifyApkForInstall(context, apkFile)) {
+            ApkSignatureCheckResult.MATCHES_OFFICIAL,
+            ApkSignatureCheckResult.MATCHES_INSTALLED -> {
+                AppLogger.i(TAG, "APK signature verified: $sigResult (versionCode=$archiveVersionCode)")
+                return true
+            }
+            ApkSignatureCheckResult.UNVERIFIED_READ_FAILED -> {
+                AppLogger.w(TAG, "Could not read APK signature via PackageManager; delegating final check to Android installer.")
+                return true
+            }
+            ApkSignatureCheckResult.CONFLICT_WITH_INSTALLED -> {
+                AppLogger.e(TAG, "APK is signed with official key, but installed app uses a different key.")
+                if (emitError) {
+                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_signature_conflict))
+                }
+                return false
+            }
+            ApkSignatureCheckResult.MISMATCH_UNOFFICIAL -> {
+                AppLogger.e(TAG, "Downloaded APK signature does not match official key or installed app.")
+                if (emitError) {
+                    _status.value = DownloadStatus.Error(context.getString(R.string.update_err_signature_mismatch))
+                }
+                return false
+            }
+        }
+    }
+
+    private fun getInstalledVersionCode(context: Context): Long {
+        return try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (_: PackageManager.NameNotFoundException) {
+            -1L
         }
     }
 
@@ -422,8 +558,7 @@ object UpdateDownloader {
                 digest.update(buffer, 0, read)
             }
         }
-        val hashBytes = digest.digest()
-        return hashBytes.joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     fun canInstallPackages(context: Context): Boolean {
@@ -438,7 +573,6 @@ object UpdateDownloader {
         }
     }
 
-
     fun openInstallPermissionSettings(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
@@ -449,9 +583,21 @@ object UpdateDownloader {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
+                return
             } catch (e: Exception) {
-                AppLogger.e(TAG, "Failed to launch install permission settings: ${e.message}")
+                AppLogger.w(TAG, "ACTION_MANAGE_UNKNOWN_APP_SOURCES failed, trying app details: ${e.message}")
             }
+        }
+        try {
+            val fallback = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Failed to launch install permission settings: ${e.message}")
         }
     }
 

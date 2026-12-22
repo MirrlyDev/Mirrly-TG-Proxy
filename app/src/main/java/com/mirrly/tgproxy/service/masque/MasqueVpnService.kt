@@ -104,7 +104,9 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
                 return START_NOT_STICKY
             }
             ACTION_START, SERVICE_INTERFACE -> {
-                startVpnInternal()
+                val userConfirmed = (action == SERVICE_INTERFACE) ||
+                    (intent?.getBooleanExtra(EXTRA_USER_CONFIRMED_REPLACE, false) == true)
+                startVpnInternal(userConfirmedReplace = userConfirmed)
                 return START_NOT_STICKY
             }
             else -> {
@@ -133,10 +135,27 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
         super.onDestroy()
     }
 
-    private fun startVpnInternal() {
+    private fun startVpnInternal(userConfirmedReplace: Boolean = false) {
         ProxyResurrectionManager.cancelImmediateResurrection(this)
         synchronized(startingOrStoppingLock) {
             if (_vpnState.value == VpnUiState.CONNECTED || _vpnState.value == VpnUiState.CONNECTING) {
+                return
+            }
+            val externalVpn = ProxyResurrectionManager.isExternalSystemVpnActive(this, isOurVpnRunning = false)
+            val hasPerm = ProxyResurrectionManager.hasSafeVpnPermission(this)
+            if (ProxyResurrectionManager.shouldBlockVpnStart(
+                    isAlreadyActive = false,
+                    hasVpnPermission = hasPerm,
+                    hasExternalVpn = externalVpn,
+                    userConfirmedReplace = userConfirmedReplace
+                )
+            ) {
+                AppLogger.w(TAG, "Blocked unconfirmed MASQUE VPN start (hasPerm=$hasPerm, externalVpn=$externalVpn, confirmed=$userConfirmedReplace)")
+                MirrlyApplication.instance.prefsManager.setVpnModeEnabled(false)
+                ProxyResurrectionManager.cancelIfNoActiveServices(this)
+                setUiState(VpnUiState.DISCONNECTED)
+                stopForegroundSafely()
+                stopSelf()
                 return
             }
             isRunning = true
@@ -664,6 +683,7 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
         const val ACTION_STOP = "com.mirrly.tgproxy.masque.STOP"
         const val ACTION_RESTART = "com.mirrly.tgproxy.masque.RESTART"
         private const val EXTRA_STARTED_AS_FOREGROUND = "mirrly_masque_started_as_foreground"
+        const val EXTRA_USER_CONFIRMED_REPLACE = "mirrly_user_confirmed_vpn_replace"
 
         @Volatile
         var isRunning: Boolean = false
@@ -677,11 +697,12 @@ class MasqueVpnService : VpnService(), MasqueServiceCallback {
 
         fun prepare(context: Context): Intent? = VpnService.prepare(context)
 
-        fun start(context: Context) {
+        fun start(context: Context, userConfirmedReplace: Boolean = false) {
             val useFgs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             val intent = Intent(context, MasqueVpnService::class.java).apply {
                 action = ACTION_START
                 if (useFgs) putExtra(EXTRA_STARTED_AS_FOREGROUND, true)
+                if (userConfirmedReplace) putExtra(EXTRA_USER_CONFIRMED_REPLACE, true)
             }
             try {
                 if (useFgs) {
