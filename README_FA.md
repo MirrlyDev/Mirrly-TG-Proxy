@@ -294,21 +294,33 @@ flowchart TD
 
 ## 7. رابط کاربری برنامه
 
-رابط کاربری با فریم‌ورک مدرن Jetpack Compose، طراحی واکنش‌گرا (`AdaptiveLayoutHelper`) و پشتیبانی کامل از سه زبان (فارسی، روسی و انگلیسی) ساخته شده است:
+تصاویر از نسخه **`v2.1.8`** گرفته شده‌اند. رابط کاربری با Jetpack Compose، چیدمان واکنش‌گرا (`AdaptiveLayoutHelper`) و پشتیبانی از سه زبان (`RU`، `EN`، `FA` / RTL) ساخته شده است.
 
-* **صفحه اصلی (`HomeScreen`)**: کلید اصلی روشن/خاموش، وضعیت اتصال بلادرنگ، حلقه وضعیت کیفیت شبکه، کلید جابجایی بین پروتکل MTProto و SOCKS5، دکمه مستقیم «اتصال تلگرام» و نشان شفاف وضعیت محافظت.
-* **صفحه تنظیمات (`SettingsScreen`)**:
-  * *حالت ساده*: انتخاب پروتکل، انتخاب ورکر، تایمر خواب، زمان‌بندی، اجرای خودکار در بوت، انتخاب زبان و پوسته.
-  * *حالت پیشرفته*: تنظیم دقیق سوکت‌ها (`TCP_NODELAY`)، بافرها و ظرفیت استخر اتصالات.
-* **راهنمای آغازین (`OnboardingScreen`)**: خوش‌آمدگویی و راه‌اندازی سریع با انتخاب آنی زبان (فارسی، انگلیسی، روسی) و عملکرد پایدار و بدون فریز در گوشی‌های سامسونگ و هواوی.
-* **کانال رسمی تلگرام (`TelegramChannelScreen`)**: دسترسی آسان به جامعه کاربری و اخبار پروژه در `@WhyOkyHb`.
-* **مدیریت ورکرها (`WorkerManagerScreen`)**: لیست ورکرهای کلودفلر، پایش تأخیر، اسکنر سریع QR با دوربین (CameraX + Google ML Kit) و استایل شفاف المان‌های اشتراک‌گذاری جهت تبادل آسان تنظیمات.
-* **تحلیل عملکرد ورکر (`WorkerAnalyticsScreen`)**: نمودار تعاملی منحنی بزیه از سهمیه مصرفی ورکر کلودفلر با خط زمان و شمارش معکوس بازنشانی سهمیه (ساعت 00:00 UTC).
-* **عیب‌یابی شبکه (`NetworkDiagnosticScreen`)**: تحلیل شاخص کیفیت سرویس (SQI بین ۰ تا ۱۰۰٪)، پینگ، جیتر، ضریب تحویل بسته‌ها، شاخص کیفیت مکالمه MOS و ایجاد گزارش سیستمی.
-* **گزارش تشخیصی (`DiagnosticReportScreen`)**: مشاهده لاگ‌های فنی بدون افشای رمز عبور یا دامنه‌های خصوصی و ارسال آسان به گیت‌هاب.
-* **تاریخچه نشست‌ها (`HistoryScreen`)**: نمایش فشرده و دو خطی تاریخچه اتصالات با جزییات پروتکل (MTProto / SOCKS5)، وضعیت اتصال و حجم تبادل اطلاعات (RX/TX).
-* **لاگ‌های زنده (`LogsScreen`)**: نمایش مینیمال لاگ‌های سیستمی در حالت AMOLED تیره همراه با فیلتر سطح اهمیت، حذف موارد تکراری و امکان خروجی فایل.
-* **صفحه به‌روزرسانی (`UpdateScreen`)**: بررسی نسخه جدید از گیت‌هاب، نمایش لاگ تغییرات، اعتبارسنجی هش‌های SHA-256 و بررسی امضای دیجیتال NDK C++‎.
+### حالت‌های اصلی و وضعیت آپلینک
+
+| MTProto | SOCKS5 (Flowseal CDN) | WARP MASQUE VPN | وضعیت آپلینک |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/01_home_mtproto.jpg" width="190" alt="صفحه اصلی MTProto" /> | <img src="docs/assets/screenshots/02_home_socks5.jpg" width="190" alt="صفحه اصلی SOCKS5" /> | <img src="docs/assets/screenshots/03_home_vpn.jpg" width="190" alt="حالت VPN" /> | <img src="docs/assets/screenshots/04_uplink_status.jpg" width="190" alt="وضعیت آپلینک" /> |
+
+### تنظیمات
+
+| شبکه | Mirrly VPN و Smart DNS | خلبان خودکار | ظاهر |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/05_settings_network.jpg" width="190" alt="تنظیمات شبکه" /> | <img src="docs/assets/screenshots/06_settings_vpn.jpg" width="190" alt="تنظیمات Mirrly VPN" /> | <img src="docs/assets/screenshots/07_settings_autopilot.jpg" width="190" alt="تنظیمات خلبان خودکار" /> | <img src="docs/assets/screenshots/08_settings_appearance.jpg" width="190" alt="تنظیمات ظاهر" /> |
+
+### سیستم، ابزارها و اکوسیستم
+
+| سیستم | برنامه‌های MirrlyDev | گزارش رویدادها | تاریخچه نشست‌ها |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/09_settings_system.jpg" width="190" alt="تنظیمات سیستم" /> | <img src="docs/assets/screenshots/10_ecosystem.jpg" width="190" alt="برنامه‌های MirrlyDev" /> | <img src="docs/assets/screenshots/11_logs.jpg" width="190" alt="لاگ‌های زنده" /> | <img src="docs/assets/screenshots/12_history.jpg" width="190" alt="تاریخچه نشست‌ها" /> |
+
+| به‌روزرسانی | دستیار هوش مصنوعی BYOK |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/13_update.jpg" width="190" alt="به‌روزرسانی v2.1.8" /> | <img src="docs/assets/screenshots/14_ai_byok.jpg" width="190" alt="دستیار هوش مصنوعی BYOK" /> |
+
+* **صفحه اصلی (`HomeScreen`)**: جابه‌جایی بین `MTProto`، `SOCKS5` و `VPN`، نمایش وضعیت زنده، پنل وضعیت آپلینک (`Flowseal Anycast CDN` / Cloudflare Worker WSS)، دکمه اتصال سریع به تلگرام و پنل برنامه‌های `MirrlyDev`.
+* **تنظیمات (`SettingsScreen`)**: بخش‌های `شبکه` (`MTProto`، `SOCKS5`، `Mirrly VPN`، `Smart DNS`، فیلترهای عبور)، `خلبان خودکار` (`خاموش` / `خودکار` / `اضطراری`، کالیبراسیون شبکه/چت/رسانه)، `ظاهر` (والپیپر، رنگ‌ها، آیکون، ذرات، ژست‌ها) و `سیستم` (اجرای خودکار، تایمر خواب، زمان‌بندی، Doze، زبان `RU`/`EN`/`FA`، راهنماها، گزارش تشخیصی).
+* **ابزارها**: `LogsScreen` (لاگ‌های فیلترشده)، `HistoryScreen` (تاریخچه نشست‌ها با RX/TX)، `UpdateScreen` (بررسی با `versionCode` و `digest` رسمی GitHub API)، `AiChatScreen` (عیب‌یابی BYOK) و `MirrlyEcosystemSheet`.
 
 ---
 

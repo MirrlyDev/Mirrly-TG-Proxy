@@ -304,23 +304,33 @@ The app automatically detects installed Telegram clients and enables one-click c
 
 ## 7. Application UI
 
-The user interface is built with Jetpack Compose featuring adaptive layouts (`AdaptiveLayoutHelper`) and trilingual localization (Russian, English, and Persian/Farsi) with native RTL support:
+Screenshots captured from **`v2.1.8`**. The interface is built with Jetpack Compose, adaptive layouts (`AdaptiveLayoutHelper`), and trilingual localization (`RU`, `EN`, `FA` / RTL).
 
-* **Home Screen (`HomeScreen`)**: Master toggle button, real-time connection status, quality circle ring, MTProto/SOCKS5 mode switch, one-click "To Telegram" button, and concise route status badge (`Cloudflare WSS · Protected`).
-* **Settings Screen (`SettingsScreen`)**:
-  * *Simple Mode*: Proxy protocol selection, uplink selector, sleep timer, schedule timer, boot autostart, language selector, and theme.
-  * *Advanced Mode*: Socket tuning (`TCP_NODELAY`), buffer sizes, and WebSocket pool capacity.
-* **Onboarding Screen (`OnboardingScreen`)**: Step-by-step introductory wizard for new users with instant language switching (RU, EN, FA) and freeze-free gesture handling on Samsung and Huawei devices.
-* **Official Telegram Channel (`TelegramChannelScreen`)**: Community screen with direct link to `@WhyOkyHb`.
-* **Worker Manager (`WorkerManagerScreen`)**: Cloudflare worker list with latency probes, status codes (including HTTP 429), CameraX + Google ML Kit QR scanner, and transparent styling in Share tab for quick config sharing.
-* **Worker Analytics (`WorkerAnalyticsScreen`)**: Interactive Bezier curve of daily Cloudflare quota utilization with touch-scrubber and quota reset countdown (00:00 UTC).
-* **Network Diagnostics (`NetworkDiagnosticScreen`)**: Comprehensive SQI metric breakdown (0–100%), RTT, jitter, delivery reliability, ITU-T G.107 MOS score, and one-tap access to diagnostic report generation.
-* **Diagnostic Report (`DiagnosticReportScreen`)**: Safe configuration viewer with automatic secret redaction and one-click GitHub Issue export.
-* **Session History (`HistoryScreen`)**: Compact two-line connection session log with start time, protocol (MTProto / SOCKS5), connection state, and transferred traffic (RX/TX).
-* **Event Log (`LogsScreen`)**: Minimalist AMOLED-styled log viewer with line deduplication, level filtering, and file export.
-* **Update Screen (`UpdateScreen`)**: GitHub API update checker, release changelog viewer, SHA-256 validation, and native NDK signature verification (`SignatureVerifier`).
-* **System VPN Screen (`VpnModeScreen`)**: Kinetic UI interface (in-development feature, system tunnel is inactive).
-* **Speed Test Screen (`TunnelSpeedTestScreen`)**: Tunnel throughput benchmark (preview mode in development).
+### Main Modes & Uplink Status
+
+| MTProto | SOCKS5 (Flowseal CDN) | WARP MASQUE VPN | Uplink Status |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/01_home_mtproto.jpg" width="190" alt="MTProto home screen" /> | <img src="docs/assets/screenshots/02_home_socks5.jpg" width="190" alt="SOCKS5 home screen" /> | <img src="docs/assets/screenshots/03_home_vpn.jpg" width="190" alt="VPN mode" /> | <img src="docs/assets/screenshots/04_uplink_status.jpg" width="190" alt="Uplink status" /> |
+
+### Settings
+
+| Network | Mirrly VPN & Smart DNS | Auto-Pilot | Appearance |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/05_settings_network.jpg" width="190" alt="Network settings" /> | <img src="docs/assets/screenshots/06_settings_vpn.jpg" width="190" alt="Mirrly VPN settings" /> | <img src="docs/assets/screenshots/07_settings_autopilot.jpg" width="190" alt="Auto-Pilot settings" /> | <img src="docs/assets/screenshots/08_settings_appearance.jpg" width="190" alt="Appearance settings" /> |
+
+### System, Tools & Ecosystem
+
+| System | MirrlyDev Apps | Logs | Session History |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screenshots/09_settings_system.jpg" width="190" alt="System settings" /> | <img src="docs/assets/screenshots/10_ecosystem.jpg" width="190" alt="MirrlyDev apps sheet" /> | <img src="docs/assets/screenshots/11_logs.jpg" width="190" alt="Event logs" /> | <img src="docs/assets/screenshots/12_history.jpg" width="190" alt="Session history" /> |
+
+| Updater | AI Assistant (BYOK) |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/13_update.jpg" width="190" alt="Updater v2.1.8" /> | <img src="docs/assets/screenshots/14_ai_byok.jpg" width="190" alt="AI Assistant BYOK" /> |
+
+* **Home Screen (`HomeScreen`)**: Mode switcher (`MTProto` / `SOCKS5` / `VPN`), live status, active route sheet (`Flowseal Anycast CDN` / Cloudflare Worker WSS), one-tap "To Telegram" button, and `MirrlyDev` apps sheet.
+* **Settings (`SettingsScreen`)**: `Network` (`MTProto`, `SOCKS5`, `Mirrly VPN`, `Smart DNS`, bypass filters), `Auto-Pilot` (`Off` / `Auto` / `Emergency`, `Network` / `Chats` / `Media` calibration), `Appearance` (wallpapers, color profiles, app icon, particles, gestures), and `System` (autostart, sleep timer, schedule, Doze, `RU`/`EN`/`FA` language, guides, diagnostic report).
+* **Tools**: `LogsScreen` (filtered, deduplicated logs), `HistoryScreen` (session history with RX/TX), `UpdateScreen` (`versionCode` and official GitHub API `digest` checks), `AiChatScreen` (BYOK diagnostics), and `MirrlyEcosystemSheet`.
 
 ---
 
